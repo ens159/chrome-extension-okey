@@ -183,12 +183,24 @@ const Okey = (() => {
     return Math.max(bestMelds(cnt, j).cover, pairTiles);
   }
   const without = (h, i) => h.filter((_, k) => k !== i);
-  // En iyi atılacak taş (zor): eli en değerli bırakan; eşitlikte bağlantısı en zayıf olan
-  function bestDiscard(h, ok) {
+  // Tehlike: sıradaki oyuncunun yerden aldığı taşlara (herkesin gördüğü bilgi) ne kadar yakın?
+  // Aynı sayı farklı renk ya da aynı renk komşu sayı, onun kurduğu pere/seriye gidebilir.
+  function danger(t, ok, watch) {
+    if (!watch || !watch.length || isOk(t, ok)) return 0;
+    const f = face(t, ok); let d = 0;
+    for (const w of watch) {
+      const g = face(w, ok);
+      if (g.c === f.c) { let k = Math.abs(g.n - f.n); if (k === 12) k = 1; d += k === 1 ? 2 : k === 2 ? 1 : k === 0 ? 1.5 : 0; }
+      else if (g.n === f.n) d += 2;
+    }
+    return d;
+  }
+  // En iyi atılacak taş (zor): eli en değerli bırakan; eşitlikte bağlantısı en zayıf ve rakibe en az yarayan
+  function bestDiscard(h, ok, watch, guard = 0) {
     let best = -1, bv = -1e9;
     h.forEach((t, i) => {
       if (isOk(t, ok)) return;
-      const v = handValue(without(h, i), ok) - score(t, h, ok) * 0.05;
+      const v = handValue(without(h, i), ok) - score(t, h, ok) * 0.05 - danger(t, ok, watch) * guard;
       if (v > bv) { bv = v; best = i; }
     });
     return { i: best < 0 ? 0 : best, v: bv };
@@ -198,10 +210,12 @@ const Okey = (() => {
   //  slip:   "dalgınlık": hesap yapmadan zayıf taşlardan rastgele birini atma olasılığı
   //  noise:  taş puanlarına eklenen rastgele sapma (büyüdükçe kararlar şansa kalır)
   //  greed:  işe yarar görünen yerdeki taşı gerçekten alma olasılığı
+  //  guard:  sıradaki oyuncunun topladığı taşlara yakın taş vermekten kaçınma ağırlığı (0: hiç düşünmez)
+  // Kolay ve Orta taşları basit bağlantı puanıyla seçer; Zor her atışı deneyip elin kaç taşının gruba oturduğunu hesaplar.
   const PROFILE = {
-    easy:   { see: 0.6,  slip: 0.5,  noise: 3,   greed: 0 },
-    normal: { see: 0.85, slip: 0.2,  noise: 1.5, greed: 0.6 },
-    hard:   { see: 0.88, slip: 0.3,  noise: 1,   greed: 0.55 },
+    easy:   { see: 0.55, slip: 0.45, noise: 3,   greed: 0.15, guard: 0 },
+    normal: { see: 0.8,  slip: 0.2,  noise: 1.5, greed: 0.55, guard: 0.4 },
+    hard:   { see: 0.95, slip: 0.08, noise: 0.6, greed: 0.8,  guard: 0.35 },
   };
   const prof = level => PROFILE[level] || PROFILE.normal;
   const chance = p => Math.random() < p;
@@ -214,15 +228,16 @@ const Okey = (() => {
     return score(d, h, ok) + (Math.random() - 0.5) * P.noise >= (level === 'easy' ? 6 : 5);
   }
   // Atma aşaması: atılacak taşın indeksi
-  function botDiscard(h, ok, level) {
+  // watch: sıradaki oyuncunun yerden aldığı taşlar
+  function botDiscard(h, ok, level, watch) {
     const P = prof(level);
     const w = findWin(h, ok);
     if (w >= 0 && chance(P.see)) return w;
     const cand = h.map((t, i) => i).filter(i => !isOk(h[i], ok));
     if (!cand.length) return 0;
-    const ranked = cand.map(i => [i, score(h[i], h, ok) + Math.random() * P.noise]).sort((a, b) => a[1] - b[1]);
+    const ranked = cand.map(i => [i, score(h[i], h, ok) + danger(h[i], ok, watch) * P.guard + Math.random() * P.noise]).sort((a, b) => a[1] - b[1]);
     if (chance(P.slip)) return ranked[Math.floor(Math.random() * Math.min(ranked.length, level === 'easy' ? 7 : 4))][0];
-    if (level === 'hard') return bestDiscard(h, ok).i;
+    if (level === 'hard') return bestDiscard(h, ok, watch, P.guard).i;
     return ranked[0][0];
   }
 
@@ -240,6 +255,8 @@ const Okey = (() => {
       return S.hands.every((h, p) => h.length === (p === S.turn && S.phase === 'discard' && !S.over ? 15 : 14));
     } catch (e) { return false; }
   }
-  return { newDeck, isOk, face, canWin, findWin, score, validState, bestMelds, counts, arrange, isGroup, isPairs, rackWins, LEVELS, botTake, botDiscard };
+  // 15 taşlı elin değeri: en iyi atıştan sonra kalan 14 taşın değeri (karakter tepkileri için)
+  const bestValue = (h, ok) => (h.length >= 15 ? bestDiscard(h, ok).v : handValue(h, ok));
+  return { newDeck, isOk, face, canWin, findWin, score, validState, bestMelds, counts, arrange, isGroup, isPairs, rackWins, LEVELS, botTake, botDiscard, handValue, bestValue };
 })();
 if (typeof module !== 'undefined') module.exports = Okey;
