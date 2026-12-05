@@ -11,6 +11,7 @@ function apply() {
   if (settings.theme === 'retro') settings.theme = 'oak';                 // Retro kaldırıldı, yerine Meşe denemesi
   document.documentElement.dataset.theme = settings.theme;
   document.documentElement.dataset.gfx = settings.gfx;
+  if (typeof Music !== 'undefined') Music.setQuality(settings.gfx);         // grafik ayarı müziğin yükünü de belirler
   document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('sel', settings[b.parentElement.dataset.key] === b.dataset.v));
 }
 function setOpt(key, v) {

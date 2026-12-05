@@ -3,10 +3,162 @@ const COLS = 17;                                                          // ıs
 const FLY = [[-40, 120], [0, 150], [210, 0], [0, -150]];                  // atılan taşın geldiği yön (animasyon)
 const FIN = [[0, 200], [200, 0], [0, -170], [-200, 0]];                   // bitiren taşın ortaya geldiği yön (0: sen, 1: sağ, 2: üst, 3: sol)
 const LEVEL_NAMES = { easy: 'Kolay', normal: 'Orta', hard: 'Zor' };
-const BOTS = [null, 'Kemal', 'Nermin', 'Rıza'];                            // sağ, üst, sol
 const WIN = new URLSearchParams(location.search).has('win');              // ayrı pencerede mi açıldık?
 let zoom = 1;                                                             // pencere modunda masanın ölçeği
 let S = null, cur = null, timer = null, anim = null, drag = null, sel = null, animFin = false, hintHTML = '', hintTmr = null;   // cur: açık kayıt {id, name, created}; sel: tıklanarak seçilen taş
+// ---- karakterler: 15 kişi, her oyunda Math.random ile 3'ü masaya oturur ----
+// Yüzler özelliklerden üretilir (48×48 SVG, kalın kontur). Her yüzde ayrı göz (.el/.er), kaş (.bl/.br) ve ağız katmanları
+// var: .m-n normal, .m-h gülen, .m-a sinirli. CSS, avatardaki sınıfa (happy / wink / mad) göre hangisinin görüneceğini seçer.
+// at: "Sıra ...'de" eki (ünlü uyumu ve istisnalar elle).
+const CHARS = [
+  { name: 'Kemal', shirt: '#6b4a8a',   at: "Kemal'de",   bg: '#f28c38', skin: '#f2c39b', hair: 'bald',  hc: '#3b2a20', face: 'mustache', nose: 'hook' },
+  { name: 'Nermin', shirt: '#e8e2d4',  at: "Nermin'de",  bg: '#4aa3df', skin: '#f5cba7', hair: 'bun',   hc: '#6b3420', glasses: 'round', lips: true, earring: true, blush: true },
+  { name: 'Rıza', shirt: '#7a5a3a',    at: "Rıza'da",    bg: '#8bbf4a', skin: '#e9b48e', hair: 'cap',   hc: '#525a3b', face: 'beard', fc: '#c9c3b8', eyes: 'arc', nose: 'round' },
+  { name: 'Ayşe', shirt: '#3f8fd1',    at: "Ayşe'de",    bg: '#f4c534', skin: '#f5cba7', hair: 'scarf', hc: '#c2448f', blush: true },
+  { name: 'Mehmet', shirt: '#2b3a4a',  at: "Mehmet'te",  bg: '#2fa39a', skin: '#d9a074', hair: 'short', hc: '#1f1a17', face: 'stubble', nose: 'hook' },
+  { name: 'Zeynep', shirt: '#f2d35b',  at: "Zeynep'te",  bg: '#ef7aa0', skin: '#fbd7b8', hair: 'long',  hc: '#a4442a', earring: true, blush: true },
+  { name: 'Hüseyin', shirt: '#8a3b2f', at: "Hüseyin'de", bg: '#34507a', skin: '#e9b48e', hair: 'beanie', hc: '#d23b33', face: 'mustache', fc: '#d7d2c8', eyes: 'arc', nose: 'round' },
+  { name: 'Elif', shirt: '#d9534f',    at: "Elif'te",    bg: '#5fcf9f', skin: '#c68a5e', hair: 'curly', hc: '#1f1a17', glasses: 'square', lips: true },
+  { name: 'Cemal', shirt: '#3c3c3c',   at: "Cemal'de",   bg: '#8a5cc7', skin: '#f2c39b', hair: 'spiky', hc: '#e8b83a', face: 'goatee', nose: 'hook' },
+  { name: 'Fatma', shirt: '#b9824f',   at: "Fatma'da",   bg: '#f6a77a', skin: '#e9b48e', hair: 'scarf', hc: '#3c8a4f', glasses: 'round', eyes: 'arc', blush: true },
+  { name: 'Osman', shirt: '#2f5f8a',   at: "Osman'da",   bg: '#b5523b', skin: '#d9a074', hair: 'bald',  hc: '#7b7b7b', face: 'beard', fc: '#e4e0d8', glasses: 'square', nose: 'round' },
+  { name: 'Selin', shirt: '#f0f0ea',   at: "Selin'de",   bg: '#36b6d8', skin: '#fbd7b8', hair: 'short', hc: '#7d4bc9', earring: true, lips: true },
+  { name: 'Bayram', shirt: '#4f6b3a',  at: "Bayram'da",  bg: '#9aa13a', skin: '#a8704a', hair: 'cap',   hc: '#6b4a2b', face: 'mustache', nose: 'round' },
+  { name: 'Derya', shirt: '#5b4fa3',   at: "Derya'da",   bg: '#b59be3', skin: '#f5cba7', hair: 'bun',   hc: '#e3c169', lips: true, blush: true },
+  { name: 'Tarık', shirt: '#e07b39',   at: "Tarık'ta",   bg: '#5c9ee8', skin: '#c68a5e', hair: 'curly', hc: '#4a2c1a', face: 'beard', fc: '#4a2c1a', nose: 'hook' },
+];
+const INK = 'stroke="#22160f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
+function faceSVG(c, seat) {
+  // Çizgi dili: dış hat kalın (2.1), iç detaylar ince (1.5), mürekkep sıcak koyu kahve. Ten ve zemin gölgeli.
+  const K = '#2a1a12', OUT = `stroke="${K}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"`, IN = `stroke="${K}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"`;
+  const H = c.hc, D = shade(H, 0.72), HL = shade(H, 1.6), sk = c.skin, skD = shade(sk, 0.86), skL = shade(sk, 1.06), sc = c.hair === 'scarf';
+  const fem = !!(c.lips || c.earring || sc || c.hair === 'bun' || c.hair === 'long');
+  const shirt = c.shirt || shade(c.bg, 0.55), id = `s${seat}`;
+  const defs = `<defs><clipPath id="fc${seat}"><circle cx="24" cy="24" r="23"/></clipPath>` +
+    `<radialGradient id="bg${id}" cx=".5" cy=".35" r=".75"><stop offset="0" stop-color="${shade(c.bg, 1.18)}"/><stop offset="1" stop-color="${shade(c.bg, 0.82)}"/></radialGradient>` +
+    `<radialGradient id="sk${id}" cx=".42" cy=".36" r=".8"><stop offset="0" stop-color="${skL}"/><stop offset=".7" stop-color="${sk}"/><stop offset="1" stop-color="${skD}"/></radialGradient></defs>`;
+  const SK = `url(#sk${id})`;
+  let back = '', front = '', facial = '', specs = '', extra = '';
+  // gövde: omuzlar + yaka
+  const body = `<path d="M5 50 C6.5 41.5 13.5 38 24 38 C34.5 38 41.5 41.5 43 50 Z" fill="${shirt}" ${OUT}/>` +
+    `<path d="M19 38.6 L24 44 L29 38.6" fill="none" ${IN}/><path d="M20.5 36 h7 v3 q-3.5 2.5 -7 0 Z" fill="${skD}"/>`;
+  if (c.hair === 'bun' || c.hair === 'long') back += `<path d="M9.5 36 C7.5 16 15 10.5 24 10.5 C33 10.5 40.5 16 38.5 36 C38 41 35 42 33 41 L15 41 C13 42 10 41 9.5 36 Z" fill="${H}" ${OUT}/>`;
+  if (c.hair === 'bun') back += `<circle cx="24" cy="8.3" r="5.2" fill="${H}" ${OUT}/><path d="M21.5 6.5 q2.5 -1.8 5 0" fill="none" stroke="${HL}" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>`;
+  if (c.hair === 'curly') back += [[12, 22], [14, 15], [19.5, 10.5], [28.5, 10.5], [34, 15], [36, 22]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="${H}" ${OUT}/>`).join('');
+  if (sc) back += `<path d="M7.5 48 L7.5 28 C7.5 13 15 6.5 24 6.5 C33 6.5 40.5 13 40.5 28 L40.5 48 Z" fill="${H}" ${OUT}/><path d="M12 40 q12 6 24 0" fill="none" stroke="${D}" stroke-width="1.4" opacity=".7"/>`;
+  const ears = sc || c.hair === 'long' || c.hair === 'bun' ? '' :
+    `<g><circle cx="11" cy="28" r="3.3" fill="${sk}" ${OUT}/><path d="M10.6 26.6 q1.4 1.4 0 2.8" fill="none" ${IN} stroke-width="1.1"/></g>` +
+    `<g><circle cx="37" cy="28" r="3.3" fill="${sk}" ${OUT}/><path d="M37.4 26.6 q-1.4 1.4 0 2.8" fill="none" ${IN} stroke-width="1.1"/></g>`;
+  const faceEl = sc ? `<ellipse cx="24" cy="28" rx="11.5" ry="13.2" fill="${SK}" ${OUT}/>` : `<ellipse cx="24" cy="27" rx="13" ry="14.5" fill="${SK}" ${OUT}/>`;
+  const jaw = `<path d="M14 34 Q24 44.5 34 34 Q33 40 24 41 Q15 40 14 34 Z" fill="${skD}" opacity=".45"/>`;   // çene altı gölgesi
+  const shine = (d) => `<path d="${d}" fill="none" stroke="${HL}" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>`;
+  if (c.hair === 'bald') front += `<path d="M11.6 26 C10.5 18 14.5 14 18.5 14.5 L17.5 21 Z" fill="${H}"/><path d="M36.4 26 C37.5 18 33.5 14 29.5 14.5 L30.5 21 Z" fill="${H}"/><ellipse cx="20.5" cy="16.5" rx="3.6" ry="1.7" fill="#fff" opacity=".5" transform="rotate(-12 20.5 16.5)"/>`;
+  if (c.hair === 'short' || c.hair === 'curly') front += `<path d="M11 25 C10 13 17 9.5 24 9.5 C31 9.5 38 13 37 25 C35 18 31 15.5 24 15.5 C17 15.5 13 18 11 25 Z" fill="${H}" ${c.hair === 'short' ? OUT : ''}/>` + shine('M16 13.5 q5 -2.6 10 -1.6');
+  if (c.hair === 'bun' || c.hair === 'long') front += `<path d="M12.2 25 C12.5 16 19 13.5 26 14 C22 17 17.5 20.5 12.2 25 Z" fill="${H}"/><path d="M35.8 25 C35.5 17.5 31.5 14.3 26 14 C29.5 16.5 33 19.5 35.8 25 Z" fill="${H}"/>` + shine('M15.5 15 q4 -2.6 8.5 -2.4');
+  if (c.hair === 'spiky') front += `<path d="M11 24 L11.5 13.5 L15.5 16.5 L17.5 8.5 L21.5 13.5 L24.5 6.5 L27.5 12.5 L31.5 8.5 L32.5 15.5 L36.8 13.5 L37 24 C34 18 30 16 24 16 C18 16 14 18 11 24 Z" fill="${H}" ${OUT}/>` + shine('M19 12.5 l2.2 2.4 M25 10 l1.4 3');
+  if (c.hair === 'cap') front += `<path d="M10.5 22 C10.5 12.5 17 9.5 25 9.5 C33 9.5 37.8 13.5 37.8 20.5 L37.8 22 Z" fill="${H}" ${OUT}/><path d="M24.5 9.6 v11.5" fill="none" ${IN} opacity=".5"/><path d="M8 22.2 Q24 17.5 40 22.2 Q38.5 25 24 24 Q9.5 25 8 22.2 Z" fill="${D}" ${OUT}/>` + shine('M14 15 q5 -3.5 10 -3.6');
+  if (c.hair === 'beanie') front += `<circle cx="24" cy="6.5" r="3.6" fill="#f4f1ea" ${OUT}/><path d="M10.5 21 C10.5 11 17 8 24 8 C31 8 37.5 11 37.5 21 Z" fill="${H}" ${OUT}/><path d="M15 19 v-6 M19.5 19 v-8 M24 19 v-9 M28.5 19 v-8 M33 19 v-6" fill="none" stroke="${D}" stroke-width="1.2" opacity=".6"/><rect x="9.5" y="18" width="29" height="5.5" rx="2.5" fill="${D}" ${OUT}/>`;
+  if (sc) front += `<path d="M12.5 24 C13 16 18 13 24 13 C30 13 35 16 35.5 24 C33 19 29 17 24 17 C19 17 15 19 12.5 24 Z" fill="${D}"/><circle cx="16" cy="10.5" r="1.4" fill="#fff" opacity=".75"/><circle cx="31" cy="11" r="1.4" fill="#fff" opacity=".75"/><circle cx="23.5" cy="9" r="1.1" fill="#fff" opacity=".6"/>`;
+  const F = c.fc || H;
+  if (c.face === 'beard') facial = `<path d="M11.4 29.5 C12 38.5 18 42 24 42 C30 42 36 38.5 36.6 29.5 C33 33.4 30 34.4 24 34.4 C18 34.4 15 33.4 11.4 29.5 Z" fill="${F}" ${OUT}/><path d="M17 37 q1.5 1.6 3 2 M28 39 q1.6 -.6 3 -2" fill="none" stroke="${shade(F, 0.75)}" stroke-width="1.1" stroke-linecap="round"/>`;
+  if (c.face === 'stubble') facial = `<path d="M11.8 30 C12.5 38.5 18 41.5 24 41.5 C30 41.5 35.5 38.5 36.2 30 C33 34 30 35 24 35 C18 35 15 34 11.8 30 Z" fill="${F}" opacity=".28"/>`;
+  if (c.face === 'goatee') facial = `<path d="M20.5 40 Q24 45.5 27.5 40 Q24 41.6 20.5 40 Z" fill="${F}" ${IN}/>`;
+  const mus = c.face === 'mustache' ? `<path d="M14.5 34.5 Q19 30.5 24 33.2 Q29 30.5 33.5 34.5 Q29 36.6 24 35 Q19 36.6 14.5 34.5 Z" fill="${F === H ? '#24160f' : F}" ${IN}/>` : '';
+  if (c.glasses === 'round') specs = `<circle cx="19" cy="26.5" r="4" fill="#fff" fill-opacity=".18" ${IN}/><circle cx="29" cy="26.5" r="4" fill="#fff" fill-opacity=".18" ${IN}/><path d="M23 26.2 h2" fill="none" ${IN}/><path d="M16.6 24.6 l1.6 -1" stroke="#fff" stroke-width="1" opacity=".8"/><path d="M26.6 24.6 l1.6 -1" stroke="#fff" stroke-width="1" opacity=".8"/>`;
+  if (c.glasses === 'square') specs = `<rect x="14.4" y="23" width="9" height="7" rx="1.8" fill="#fff" fill-opacity=".18" ${IN}/><rect x="24.6" y="23" width="9" height="7" rx="1.8" fill="#fff" fill-opacity=".18" ${IN}/><path d="M23.4 25.6 h1.2" fill="none" ${IN}/><path d="M15.8 24.6 l2 -.8 M26 24.6 l2 -.8" stroke="#fff" stroke-width="1" opacity=".8"/>`;
+  if (c.earring) extra += `<circle cx="12.3" cy="33" r="1.7" fill="#f2c230" ${IN} stroke-width="1"/><circle cx="11.8" cy="32.5" r=".5" fill="#fff"/>`;
+  // gözler: göz akı + bebek (.pupil bakışla kayar) + ışık parıltısı; kadınlarda kirpik
+  const eye = (cls, x) => c.eyes === 'arc'
+    ? `<path class="${cls}" d="M${x - 2} 28.5 q2 -1.8 4 0" fill="none" ${IN} stroke-width="1.8"/>`
+    : c.glasses                                                           // gözlükte göz akı camı doldurup tuhaf duruyordu: yalnızca bebek
+    ? `<g class="${cls}"><g class="pupil"><circle cx="${x}" cy="26.7" r="1.7" fill="#24160f"/><circle cx="${x + 0.55}" cy="26.1" r=".55" fill="#fff"/></g></g>`
+    : `<g class="${cls}"><ellipse cx="${x}" cy="26.7" rx="2.3" ry="2.6" fill="#fff" ${IN} stroke-width="1.1"/>` +
+      `<g class="pupil"><circle cx="${x}" cy="27" r="1.45" fill="#24160f"/><circle cx="${x + 0.5}" cy="26.4" r=".5" fill="#fff"/></g>` +
+      (fem ? `<path d="M${x - 2.5} 25.2 l-1 -.9 M${x + 2.5} 25.2 l1 -.9" fill="none" ${IN} stroke-width="1.1"/>` : '') + `</g>`;
+  const eyes = eye('el', 19) + eye('er', 29);
+  const by = c.glasses ? 20.6 : 21.6, bc = sc ? '#4a2c1a' : shade(H === '#e8b83a' || H === '#e3c169' ? '#8a6420' : H, 0.85), bw = fem ? 1.8 : 2.6;
+  const brows = `<path class="bl" d="M15.6 ${by + 0.6} q2.9 -1.9 5.8 -0.6" fill="none" stroke="${bc}" stroke-width="${bw}" stroke-linecap="round"/><path class="br" d="M32.4 ${by + 0.6} q-2.9 -1.9 -5.8 -0.6" fill="none" stroke="${bc}" stroke-width="${bw}" stroke-linecap="round"/>`;
+  const nose = c.nose === 'round' ? `<ellipse cx="24" cy="31" rx="3" ry="2.6" fill="${shade(sk, 0.9)}" ${IN}/><ellipse cx="23" cy="30.2" rx=".9" ry=".6" fill="#fff" opacity=".5"/>`
+    : c.nose === 'hook' ? `<path d="M24 27.5 q3.2 4 -0.4 5.2" fill="none" ${IN}/><path d="M22.4 32.4 q.6 .5 1.2 .2" fill="none" ${IN} stroke-width="1.1"/>`
+    : `<path d="M22.8 30.6 q1.2 1.1 2.4 0" fill="none" ${IN}/>`;
+  const my = c.face === 'mustache' ? 38.2 : 36.2, lc = c.lips ? '#c8303a' : K;
+  const mouths = `<path class="m-n" d="M20.8 ${my} Q24 ${my + 2.6} 27.2 ${my}" fill="none" stroke="${lc}" stroke-width="2" stroke-linecap="round"/>` +
+    `<g class="m-h"><path d="M19.4 ${my - 1} Q24 ${my + 6.2} 28.6 ${my - 1} Z" fill="#6e1c1c" stroke="${lc}" stroke-width="1.8" stroke-linejoin="round"/>` +
+    `<path d="M20.4 ${my - 0.6} Q24 ${my + 0.9} 27.6 ${my - 0.6} L27.2 ${my - 0.9} L20.8 ${my - 0.9} Z" fill="#fff"/><ellipse cx="24" cy="${my + 3.1}" rx="2.3" ry="1.2" fill="#e5636a"/></g>` +
+    `<path class="m-a" d="M20.8 ${my + 1.8} Q24 ${my - 0.9} 27.2 ${my + 1.8}" fill="none" stroke="${lc}" stroke-width="2" stroke-linecap="round"/>`;
+  const blush = `<g class="${c.blush ? 'cheeks' : 'fx-blush'}"><ellipse cx="15.6" cy="31.6" rx="2.6" ry="1.7" fill="#ef6f62" opacity=".5"/><ellipse cx="32.4" cy="31.6" rx="2.6" ry="1.7" fill="#ef6f62" opacity=".5"/></g>`;
+  return `<svg viewBox="0 0 48 48">${defs}<g clip-path="url(#fc${seat})">` +
+    `<circle cx="24" cy="24" r="24" fill="url(#bg${id})"/><g class="head">${back}${body}${ears}${faceEl}${jaw}<ellipse class="fx-mad" cx="24" cy="23" rx="11" ry="9" fill="#e0242b"/>` +
+    `${front}${blush}${facial}${brows}<g class="eyes">${eyes}</g>${specs}${nose}${mouths}${mus}${extra}</g></g></svg>`;
+}
+const SEATS = [null, 'right', 'top', 'left'];
+// Masadaki 3 karakteri rastgele seç (Fisher–Yates, Math.random)
+function pickBots() {
+  const ids = CHARS.map((_, i) => i);
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  return ids.slice(0, 3);
+}
+const who = p => CHARS[(S.bots && S.bots[p - 1]) ?? p - 1];
+// Ruh hali: 'happy' (güler), 'wink' (göz kırpar), 'sad' (üzülür), 'mad' (sinirlenir). ms=0: yeni oyuna kadar kalır.
+const mood = [null, null, null, null], moodTmr = [];
+function setMood(p, m, ms = 1800) {
+  if (!p) return;
+  mood[p] = m; clearTimeout(moodTmr[p]);
+  applyMood(p);
+  if (ms) moodTmr[p] = setTimeout(() => { mood[p] = null; applyMood(p); }, ms);
+}
+function applyMood(p) {
+  const av = document.querySelector(`#${SEATS[p]} .avatar`); if (!av) return;
+  av.classList.remove('happy', 'wink', 'mad', 'sad');
+  if (mood[p]) { void av.offsetWidth; av.classList.add(mood[p]); }        // aynı ifade tekrar gelirse animasyon yeniden oynasın
+}
+function resetMoods() { for (let p = 1; p < 4; p++) { mood[p] = null; misses[p] = 0; clearTimeout(moodTmr[p]); applyMood(p); } }
+// ---- canlılık: rastgele aralıklı göz kırpma, sıradakine bakma, ara sıra göz kaçırma ----
+const gfx = () => document.documentElement.dataset.gfx || 'good';          // low: canlılık döngüleri tamamen durur (CPU harcamaz)
+const DIR = [[0, 1], [1, 0], [0, -1], [-1, 0]];                          // koltuk yönleri: 0 sen (alt), 1 sağ, 2 üst, 3 sol
+const avatarOf = p => document.querySelector(`#${SEATS[p]} .avatar`);
+function blink(av, ms) { av.classList.add('blink'); setTimeout(() => av.classList.remove('blink'), ms); }
+function blinkLoop(p) {                                                   // her 2.4–6 sn'de bir, %20 ihtimalle çift kırpma
+  setTimeout(() => {
+    const av = avatarOf(p);
+    if (av && !document.hidden && gfx() !== 'low') { blink(av, 140); if (Math.random() < 0.2) setTimeout(() => blink(av, 120), 300); }
+    blinkLoop(p);
+  }, 2400 + Math.random() * 3600);
+}
+[1, 2, 3].forEach(blinkLoop);
+function look(p, x, y) { const av = avatarOf(p); if (av) { av.style.setProperty('--gx', `${x.toFixed(2)}px`); av.style.setProperty('--gy', `${y.toFixed(2)}px`); } }
+function gaze() {                                                         // herkes sırası gelene bakar; sırası gelen eline bakar
+  if (!S || gfx() === 'low') return;
+  const q = S.over ? Math.max(0, S.winner) : S.turn;
+  for (let p = 1; p < 4; p++) {
+    if (q === p) { look(p, (Math.random() - 0.5) * 1.4, 1.1); continue; }
+    let x = DIR[q][0] - DIR[p][0], y = DIR[q][1] - DIR[p][1];
+    const l = Math.hypot(x, y) || 1; look(p, x / l * 1.4, y / l * 1.1);
+  }
+}
+setInterval(() => {                                                       // kaçamak bakış
+  if (!S || document.hidden || gfx() === 'low') return;                   // kaçamak bakış: Çok iyi'de sık, İyi'de seyrek, Düşük'te yok
+  if (Math.random() > (gfx() === 'high' ? 0.3 : 0.15)) return;
+  const p = 1 + Math.floor(Math.random() * 3), a = Math.random() * Math.PI * 2;
+  look(p, Math.cos(a) * 1.4, Math.sin(a) * 1.1); setTimeout(gaze, 600 + Math.random() * 500);
+}, 1700);
+// Çektiği taş elini ne kadar iyileştirdi? (gain: gruplara oturan taş sayısındaki değişim)
+//  büyük iyileşme ya da bitişe çok yakın: sevinir · işe yaramayan taş: bazen üzülür
+//  istediği taş üst üste 3 kez gelmezse: kızar
+const misses = [0, 0, 0, 0];
+function react(p, gain, fromFloor) {
+  if (gain >= 2 || (gain >= 1 && Okey.bestValue(S.hands[p], S.okey) >= 12)) { misses[p] = 0; setMood(p, 'happy', 2000); return; }
+  if (gain >= 1) { misses[p] = 0; if (fromFloor || Math.random() < 0.4) setMood(p, 'wink', 1300); return; }
+  if (++misses[p] >= 3) { misses[p] = 0; setMood(p, 'mad', 2200); return; }
+  if (Math.random() < 0.45) setMood(p, 'sad', 1800);
+}
+// Boşta: arada bir biri gülümser ya da göz kırpar
+setInterval(() => {
+  if (!S || S.over || document.hidden || gfx() === 'low' || Math.random() > 0.35) return;
+  const p = 1 + Math.floor(Math.random() * 3);
+  if (!mood[p]) setMood(p, Math.random() < 0.5 ? 'wink' : 'happy', 1100);
+}, 3500);
 const $ = id => document.getElementById(id);
 const prev = p => (p + 3) % 4, last = a => a[a.length - 1];
 
@@ -76,7 +228,8 @@ async function newGame(cancelable = true) {
   const starter = Math.floor(Math.random() * 4);
   const hands = [0, 1, 2, 3].map(p => deck.splice(0, p === starter ? 15 : 14));
   const taken = (await Store.list()).map(sv => sv.name);
-  S = { deck, hands, discards: [[], [], [], []], ind, okey, turn: starter, phase: 'discard', over: false, winner: null, level };
+  S = { deck, hands, discards: [[], [], [], []], ind, okey, turn: starter, phase: 'discard', over: false, winner: null, level, bots: pickBots(), taken: [[], [], [], []] };
+  resetMoods(); setUndo(null); handMade = false;
   cur = { id: Store.newId(), name: Store.randomName(taken), created: Date.now() };
   Store.setCurrent(cur.id); showTitle(); layout(); next();
   return true;
@@ -85,6 +238,9 @@ function openSave(sv) {
   clearTimeout(timer); anim = null; sel = null;
   S = sv.state; cur = { id: sv.id, name: sv.name, created: sv.created };
   S.level = S.level || 'normal';                                          // zorluk eklenmeden önceki kayıtlar
+  if (!Array.isArray(S.taken) || S.taken.length !== 4) S.taken = [[], [], [], []];   // kim yerden ne aldı (herkesin gördüğü bilgi)
+  if (!Array.isArray(S.bots) || S.bots.length !== 3 || !S.bots.every(i => CHARS[i])) S.bots = pickBots();   // karakterler eklenmeden önceki kayıtlar
+  resetMoods(); setUndo(null); handMade = false;
   if (S.hands[0].some(t => t.x == null)) {                                // eski kayıt: 2×16 sabit hücre (t.s) düzeni
     if (S.hands[0].some(t => t.s == null)) layout();
     else S.hands[0].forEach(t => { t.r = t.s >= 16 ? 1 : 0; t.x = t.s % 16; delete t.s; });
@@ -94,13 +250,18 @@ function openSave(sv) {
 function save() { return cur ? Store.put({ ...cur, updated: Date.now(), state: S }) : Promise.resolve(); }
 function next() {
   clearTimeout(timer); render(); anim = null; animFin = false; save();
-  if (!S.over && S.turn !== 0) timer = setTimeout(botPlay, 1000);
+  if (!S.over && S.turn !== 0) timer = setTimeout(botPlay, 750 + Math.random() * 650);   // düşünme süresi her hamlede biraz farklı
 }
 function refresh() { render(); save(); }                                  // bot zamanlayıcısına dokunmadan çiz + kaydet
 // at: {r, x} ıstakada bırakılan yer (yoksa ilk boş yer)
 function toRack(t, at) { S.hands[0].push(t); if (at) place(t, at.r, at.x); else placeFree(t); }
 function drawDeck(p, at) { const t = S.deck.pop(); if (p === 0) toRack(t, at); else S.hands[p].push(t); S.phase = 'discard'; }
-function takeDiscard(p, at) { const t = S.discards[prev(p)].pop(); if (p === 0) toRack(t, at); else S.hands[p].push(t); S.phase = 'discard'; }
+function takeDiscard(p, at) {
+  const t = S.discards[prev(p)].pop();
+  if (S.taken) S.taken[p].push({ c: t.c, n: t.n, fake: t.fake });          // yerden alınan taş herkesin gözü önünde: botlar hatırlar
+  if (p === 0) toRack(t, at); else S.hands[p].push(t);
+  S.phase = 'discard';
+}
 function discard(p, i) {
   if (i < 0 || i >= S.hands[p].length) return false;                     // splice(-1) son taşı atardı
   const t = S.hands[p].splice(i, 1)[0];
@@ -134,24 +295,69 @@ function humanFinish(idx) {
   const t = S.hands[0][idx];
   if (!Okey.rackWins(rackGroups(S.hands[0].filter(x => x !== t)), S.okey)) { flash('Eller per/seri ya da çift olarak dizili değil'); return false; }
   sel = null; finish(0, idx); next();
+  for (let p = 1; p < 4; p++) setMood(p, 'mad', 0);                       // kaybedenler sinirli
   if (typeof Sound !== 'undefined') Sound.playDiscard();
   return true;
 }
-function animateTileIn(drawnId, fromRect) {
-  if (!fromRect) return;
-  const el = document.querySelector(`#rack .t[data-id="${drawnId}"]`);
-  if (!el) return;
-  const toRect = el.getBoundingClientRect();
-  const dx = (fromRect.left - toRect.left) / zoom, dy = (fromRect.top - toRect.top) / zoom;
-  el.style.transform = `translate(${dx}px, ${dy}px) scale(0.92)`;
+// ---- taş hareketleri: hepsi aynı FLIP yardımcısıyla. Taş eski yerinden (ve eski boyutundan) yeni yerine süzülür. ----
+const EASE = 'cubic-bezier(.22, 1, .36, 1)';                                // hızlı çıkış, yumuşak oturma
+function flip(el, from, { dur = 360, delay = 0, z = 10 } = {}) {
+  if (!el || !from || document.documentElement.dataset.gfx === 'low') return;
+  const to = el.getBoundingClientRect();
+  const dx = (from.left - to.left) / zoom, dy = (from.top - to.top) / zoom, k = to.width ? from.width / to.width : 1;
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(k - 1) < 0.01) return;
   el.style.transition = 'none';
-  el.style.zIndex = '10';
-  requestAnimationFrame(() => {
-    el.getBoundingClientRect();
-    el.style.transition = 'transform .26s cubic-bezier(.2, .8, .2, 1)';
-    el.style.transform = '';
-    setTimeout(() => { el.style.transition = ''; el.style.zIndex = ''; }, 280);
+  el.style.transformOrigin = '0 0';
+  el.style.zIndex = z;
+  el.style.transform = `translate(${dx}px, ${dy}px) scale(${k})`;
+  el.getBoundingClientRect();                                             // başlangıç karesini sabitle
+  el.style.transition = `transform ${dur}ms ${EASE} ${delay}ms`;
+  el.style.transform = '';
+  const done = () => { el.style.transition = ''; el.style.transformOrigin = ''; el.style.zIndex = ''; };
+  el.addEventListener('transitionend', done, { once: true });
+  setTimeout(done, dur + delay + 80);
+}
+const rackEl = id => document.querySelector(`#rack .t[data-id="${id}"]`);
+// Çok taşı birlikte kaydır: önce tüm konumları oku, sonra tüm başlangıç dönüşümlerini yaz, tek reflow, tek karede başlat.
+// (Taş taş okuyup yazmak her taşta düzeni yeniden hesaplatıp takılmaya yol açıyordu.)
+function flipMany(items, dur = 380) {
+  if (document.documentElement.dataset.gfx === 'low') return;
+  const moves = [];
+  for (const { el, from, delay = 0 } of items) {
+    if (!el || !from) continue;
+    const to = el.getBoundingClientRect();
+    const dx = (from.left - to.left) / zoom, dy = (from.top - to.top) / zoom;
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) moves.push({ el, dx, dy, delay });
+  }
+  if (!moves.length) return;
+  for (const m of moves) { m.el.style.transition = 'none'; m.el.style.willChange = 'transform'; m.el.style.zIndex = 5; m.el.style.transform = `translate(${m.dx}px, ${m.dy}px)`; }
+  requestAnimationFrame(() => requestAnimationFrame(() => {               // başlangıç karesi boyandıktan sonra başlat
+    for (const m of moves) { m.el.style.transition = `transform ${dur}ms ${EASE} ${m.delay}ms`; m.el.style.transform = ''; }
+    setTimeout(() => { for (const m of moves) { m.el.style.transition = ''; m.el.style.willChange = ''; m.el.style.zIndex = ''; } }, dur + 30 + Math.max(...moves.map(m => m.delay)));
+  }));
+}
+function animateTileIn(drawnId, fromRect) { flip(rackEl(drawnId), fromRect, { dur: 400 }); }
+// Istakadaki taşların yerini değiştir (change), sonra hepsini soldan sağa küçük gecikmelerle yeni yerlerine kaydır
+function animateRack(change) {
+  const first = new Map();
+  document.querySelectorAll('#rack .t[data-id]').forEach(el => first.set(+el.dataset.id, el.getBoundingClientRect()));
+  change(); render();
+  flipMany([...S.hands[0]].sort((a, b) => a.r - b.r || a.x - b.x).map((t, i) => ({ el: rackEl(t.id), from: first.get(t.id), delay: i * 12 })), 400);
+  setTimeout(save, 450);                                                  // kayıt animasyonu bölmesin
+}
+// ---- dizilimi geri al: Seri/Çift Diz'den önceki yerler saklanır ----
+let undoPos = null;
+function setUndo(v) { undoPos = v; if ($('undo-arr')) $('undo-arr').hidden = !undoPos; }
+function undoArrange() {
+  if (!undoPos || !S || S.over) return;
+  const snap = undoPos; setUndo(null); handMade = true;                  // geri dönülen düzen yine oyuncunun düzeni
+  animateRack(() => {
+    const fresh = [];
+    for (const t of S.hands[0]) { const p = snap.get(t.id); if (p) { t.r = p.r; t.x = p.x; } else fresh.push(t); }
+    for (const t of fresh) { t.r = -1; }                                  // dizdikten sonra gelen taşlar: eski düzende boş yere
+    for (const t of fresh) placeFree(t);
   });
+  if (typeof Sound !== 'undefined') Sound.playClick();
 }
 function humanDrawDeck(at, dropped) {
   const src = $('deck') || $('center');
@@ -159,41 +365,28 @@ function humanDrawDeck(at, dropped) {
   drawDeck(0, at);
   const drawn = last(S.hands[0]);
   next();
-  if (drawn && fromRect && !dropped) animateTileIn(drawn.id, fromRect);
+  if (drawn) animateTileIn(drawn.id, dropped || fromRect);               // dropped: sürüklenip bırakılan taşın son yeri
   if (typeof Sound !== 'undefined') Sound.playDraw();
 }
 function humanTakeDiscard(at, dropped) {
   const src = document.querySelector('#d3 .t') || $('d3');
   const fromRect = src ? src.getBoundingClientRect() : null;
   takeDiscard(0, at);
+  setMood(3, 'mad');                                                      // taşını kaptın
   const drawn = last(S.hands[0]);
   next();
-  if (drawn && fromRect && !dropped) animateTileIn(drawn.id, fromRect);
+  if (drawn) animateTileIn(drawn.id, dropped || fromRect);
   if (typeof Sound !== 'undefined') Sound.playDraw();
 }
-function humanDiscard(idx) {
+function humanDiscard(idx, from) {                                         // from: sürüklenip bırakıldığı yer (yoksa ıstakadaki yeri)
   if (idx < 0 || !S || S.turn !== 0 || S.phase !== 'discard') return false;
   const tileObj = S.hands[0][idx];
-  const tileEl = tileObj ? document.querySelector(`#rack .t[data-id="${tileObj.id}"]`) : null;
-  const fromRect = tileEl ? tileEl.getBoundingClientRect() : null;
+  const tileEl = tileObj ? rackEl(tileObj.id) : null;
+  const fromRect = from || (tileEl ? tileEl.getBoundingClientRect() : null);
   sel = null;
   if (!discard(0, idx)) return false;
   next();
-  if (fromRect) {
-    const toEl = document.querySelector('#d0 .t');
-    if (toEl) {
-      const toRect = toEl.getBoundingClientRect();
-      const dx = (fromRect.left - toRect.left) / zoom, dy = (fromRect.top - toRect.top) / zoom;
-      toEl.style.transform = `translate(${dx}px, ${dy}px) scale(0.95)`;
-      toEl.style.transition = 'none';
-      requestAnimationFrame(() => {
-        toEl.getBoundingClientRect();
-        toEl.style.transition = 'transform .25s cubic-bezier(.2, .8, .2, 1)';
-        toEl.style.transform = '';
-        setTimeout(() => { toEl.style.transition = ''; }, 270);
-      });
-    }
-  }
+  flip(document.querySelector('#d0 .t'), fromRect, { dur: 340 });
   if (typeof Sound !== 'undefined') Sound.playDiscard();
   return true;
 }
@@ -201,10 +394,19 @@ function botPlay() {
   const p = S.turn, h = S.hands[p], lv = S.level || 'normal';
   if (S.phase === 'draw') {
     const d = last(S.discards[prev(p)]);
-    if (d && (!S.deck.length || Okey.botTake(h, d, S.okey, lv))) takeDiscard(p); else drawDeck(p);
+    const before = Okey.handValue(h, S.okey);
+    let fromFloor = false;
+    if (d && (!S.deck.length || Okey.botTake(h, d, S.okey, lv))) {
+      takeDiscard(p); fromFloor = true;
+      if (prev(p) > 0 && Math.random() < 0.5) setMood(prev(p), 'mad', 1500);   // taşını kaptırdı
+    } else drawDeck(p);
+    react(p, Okey.bestValue(h, S.okey) - before, fromFloor);
   }
-  const i = Okey.botDiscard(h, S.okey, lv);
-  if (Okey.canWin(h.filter((_, k) => k !== i), S.okey)) finish(p, i); else discard(p, i);   // bot eli bitirince son taşı ortaya atar
+  const i = Okey.botDiscard(h, S.okey, lv, S.taken && S.taken[(p + 1) % 4]);   // sıradakinin topladığı taşlara yakın taş vermemeye çalışır
+  if (Okey.canWin(h.filter((_, k) => k !== i), S.okey)) {
+    finish(p, i);
+    for (let q = 1; q < 4; q++) setMood(q, q === p ? 'happy' : 'mad', 0);   // kazanan güler, diğerleri sinirlenir
+  } else discard(p, i);   // bot eli bitirince son taşı ortaya atar
   if (typeof Sound !== 'undefined') Sound.playDiscard();
   next();
 }
@@ -220,16 +422,27 @@ function render() {
   const w = canDisc ? Okey.findWin(me, S.okey) : -1, wid = w >= 0 ? me[w].id : -1;
   for (const [id, p] of [['right', 1], ['top', 2], ['left', 3]]) {
     const thinking = S.turn === p && !S.over;
-    $(id).innerHTML = `<div class="avatar a${p}">${BOTS[p][0]}</div><div class="plate"><b>${BOTS[p]}</b><small>${thinking ? '<span class="dots">düşünüyor</span>' : S.hands[p].length + ' taş'}</small></div>`;
+    const c = who(p), seat = $(id);
+    if (seat.dataset.ch !== c.name) {                                       // avatarı yalnızca karakter değişince yeniden çiz (göz kırpma animasyonu kesilmesin)
+      seat.dataset.ch = c.name;
+      seat.innerHTML = `<div class="avatar a${p}">${faceSVG(c, p)}</div><div class="plate"><b></b><small></small></div>`;
+      applyMood(p);
+    }
+    seat.querySelector('.plate b').textContent = c.name;
+    seat.querySelector('.plate small').innerHTML = thinking ? '<span class="dots">düşünüyor</span>' : S.hands[p].length + ' taş';
     $(id).classList.toggle('turn', S.turn === p && !S.over);
   }
-  const okeyTile = { id: -1, c: S.okey.c, n: S.okey.n, fake: false };
   const fin = S.center && S.center[0];
+  // Desteden kalan taşa göre yığın yüksekliği
+  const layers = Math.min(3, Math.ceil(S.deck.length / 18)) - 1;          // en çok 3 kat, kısa yığın
+  let under = ''; for (let k = layers; k >= 1; k--) under += `<div class="t back" style="transform:translate(${k * 0.8}px, ${-k * 1.6}px)"></div>`;
   $('center').innerHTML =
-    `<div class="pile"><div class="stack">${S.deck.length ? `${S.deck.length > 2 ? '<div class="t back"></div><div class="t back"></div>' : ''}<div class="t back${canDraw ? ' glow' : ''}" id="deck"${canDraw ? ' data-k="deck" data-id="0"' : ''}></div><span class="count">${S.deck.length}</span>` : '<div class="dz"></div>'}</div><span class="label">Deste</span></div>` +
-    `<div class="pile">${tileHTML(S.ind)}<span class="label">Gösterge</span></div>` +
-    `<div class="okey-info">${tileHTML(okeyTile)}<span class="label" style="margin:0">Okey</span></div>` +
-    (fin ? `<div class="pile">${tileHTML(fin, '', animFin ? 'fly' : '', `--fx:${FIN[S.winner][0]}px;--fy:${FIN[S.winner][1]}px`)}<span class="label">Bitiş</span></div>` : '');
+    `<div class="felt">` +
+      `<div class="pile"><div class="stack">${S.deck.length ? `${under}<div class="t back${canDraw ? ' glow' : ''}" id="deck"${canDraw ? ' data-k="deck" data-id="0"' : ''}></div><span class="count">${S.deck.length}</span>` : '<div class="dz"></div>'}</div><span class="label">Deste</span></div>` +
+      `<div class="pile ind" title="Gösterge taşı: bir üstü (aynı renk) bu elin okeyi, yani joker">${tileHTML(S.ind)}<span class="label">Okey: <b style="color:var(--c${S.okey.c})">${S.okey.n}</b></span></div>` +
+      (fin ? `<div class="pile">${tileHTML(fin, '', animFin ? 'fly' : '', `--fx:${FIN[S.winner][0]}px;--fy:${FIN[S.winner][1]}px`)}<span class="label">Bitiş</span></div>` : '') +
+      (mine ? `<div class="felt-foot"><span class="turn-pill hot">Sıra sende</span></div>` : '') +
+    `</div>`;
   for (let p = 0; p < 4; p++) {
     const d = last(S.discards[p]), can = canDraw && p === 3;
     $('d' + p).innerHTML = d ? tileHTML(d, can ? 'disc' : '', (can ? 'glow ' : '') + (anim === p ? 'fly' : ''), `--fx:${FLY[p][0]}px;--fy:${FLY[p][1]}px`) : '';
@@ -248,12 +461,13 @@ function render() {
     if (drag.at) preview(drag.k === 'rack' ? me.find(x => x.id === drag.id) : null, drag.at);
   }
   const hint = S.over ? '' : canDraw ? 'Sıra sende: desteden çek ya da soldaki taşı al' : canDisc ? (w >= 0 ? 'Elin bitiyor! Grupları diz, parlayan taşı ortaya sürükle' : 'Taşı sağ alta at; eli bitirmek için son taşı ortaya sürükle')
-    : `${BOTS[S.turn]} oynuyor`;
+    : `${who(S.turn).name} oynuyor`;
   hintHTML = hint ? `<span class="${mine ? 'go' : ''}">${hint}</span>` : '';
   $('hint').innerHTML = hintHTML;
+  gaze();
   $('result').hidden = !S.over;
   if (S.over) {
-    $('res-title').textContent = S.winner === 0 ? 'Kazandın!' : S.winner > 0 ? `${BOTS[S.winner]} kazandı` : 'Berabere';
+    $('res-title').textContent = S.winner === 0 ? 'Kazandın!' : S.winner > 0 ? `${who(S.winner).name} kazandı` : 'Berabere';
     $('res-sub').textContent = S.winner === -1 ? 'Deste bitti.' : fin && Okey.isOk(fin, S.okey) ? 'Okey atarak bitti!' : S.winner === 0 ? 'Eli bitirdin.' : 'Bir dahaki sefere!';
   }
 }
@@ -299,6 +513,9 @@ document.addEventListener('pointermove', e => {
     drag.el.classList.add('lifted');                                      // asıl taş yerinde görünmesin
     document.documentElement.classList.add('dragging');
   }
+  const vx = e.clientX - (drag.lx ?? e.clientX); drag.lx = e.clientX;       // yatay hıza göre hafif eğilme (yumuşatılmış)
+  drag.rot = (drag.rot || 0) * 0.8 + Math.max(-10, Math.min(10, vx * 0.7)) * 0.2;
+  drag.float.style.setProperty('--rot', `${drag.rot.toFixed(2)}deg`);
   drag.float.style.left = `${e.clientX / zoom - drag.gx / zoom}px`;
   drag.float.style.top = `${e.clientY / zoom - drag.gy / zoom}px`;
   const me = S.hands[0], mine = S.turn === 0;
@@ -319,14 +536,18 @@ function endDrag(e, cancel) {
   const valid = !cancel && !S.over && (d.toDisc || d.toFin || (d.at && (d.k === 'rack' || (mine && S.phase === 'draw'))));
   if (!valid) return flyBack(d);
   if (d.toFin) { if (!humanFinish(me.findIndex(x => x.id === d.id))) flyBack(d); else d.float.remove(); return; }   // dizilmemişse taş geri döner
+  const fr = d.float.getBoundingClientRect();                             // taş buradan yerine süzülecek
   d.float.remove(); d.el.classList.remove('lifted');
-  if (d.toDisc) { humanDiscard(me.findIndex(x => x.id === d.id)); return; }
+  if (d.toDisc) { humanDiscard(me.findIndex(x => x.id === d.id), fr); return; }
   if (d.k === 'rack') {
     const t = me.find(x => x.id === d.id); if (!t) return render();
-    sel = null; place(t, d.at.r, d.at.x); refresh();
+    const before = new Map([...document.querySelectorAll('#rack .t[data-id]')].map(el => [+el.dataset.id, el.getBoundingClientRect()]));
+    sel = null; setUndo(null); handMade = true; place(t, d.at.r, d.at.x); refresh();
+    flip(rackEl(t.id), fr, { dur: 260 });
+    flipMany(me.filter(o => o !== t).map(o => ({ el: rackEl(o.id), from: before.get(o.id) })), 240);   // itilen komşular da kaysın
     if (typeof Sound !== 'undefined') Sound.playClick();
-  } else if (mine && S.phase === 'draw' && d.k === 'deck') humanDrawDeck(d.at, true);
-  else if (mine && S.phase === 'draw' && d.k === 'disc') humanTakeDiscard(d.at, true);
+  } else if (mine && S.phase === 'draw' && d.k === 'deck') humanDrawDeck(d.at, fr);
+  else if (mine && S.phase === 'draw' && d.k === 'disc') humanTakeDiscard(d.at, fr);
   else render();
 }
 // Geçersiz yere bırakılan taş yumuşakça eski yerine döner
@@ -336,11 +557,11 @@ function flyBack(d) {
   const f = d.float, done = () => { if (!f.isConnected) return; f.remove(); if (home) home.classList.remove('lifted'); };
   if (!home || document.documentElement.dataset.gfx === 'low') return done();
   const r = home.getBoundingClientRect();
-  f.style.setProperty('transition', 'left .24s cubic-bezier(.2, .8, .2, 1), top .24s cubic-bezier(.2, .8, .2, 1), transform .24s, width .24s, height .24s', 'important');
+  f.style.setProperty('transition', `left .34s ${EASE}, top .34s ${EASE}, transform .34s ${EASE}, width .34s ${EASE}, height .34s ${EASE}`, 'important');
   f.style.left = `${r.left / zoom}px`; f.style.top = `${r.top / zoom}px`; f.style.transform = 'none';
   if (d.k !== 'rack') { f.style.width = `${r.width / zoom}px`; f.style.height = `${r.height / zoom}px`; }
   f.addEventListener('transitionend', done, { once: true });
-  setTimeout(done, 300);
+  setTimeout(done, 400);
 }
 document.addEventListener('pointerup', e => endDrag(e, false));
 document.addEventListener('pointercancel', e => endDrag(e, true));
@@ -397,40 +618,25 @@ $('title-input').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); else
 $('title-input').onblur = e => { const v = e.target.value.trim(); if (v && v !== cur.name) { cur.name = v; save(); } showTitle(); };
 
 $('again').onclick = () => newGame();
+// Geri Al yalnızca oyuncu taşları kendi eliyle dizdiyse anlamlı: o düzen kaybolmasın.
+// Art arda Seri → Çift Diz'de elle yapılmış ilk düzen saklı kalır.
+let handMade = false;
 function smoothArrange(mode) {
   if (!S || S.over) return;
-  sel = null;
-  const first = new Map();
-  document.querySelectorAll('#rack .t[data-id]').forEach(el => first.set(+el.dataset.id, el.getBoundingClientRect()));
-  arrangeRack(mode);
-  render();
-  save();
-  const moving = [];
-  document.querySelectorAll('#rack .t[data-id]').forEach(el => {
-    const p = first.get(+el.dataset.id);
-    if (!p) return;
-    const c = el.getBoundingClientRect(), dx = (p.left - c.left) / zoom, dy = (p.top - c.top) / zoom;
-    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
-      el.style.transform = `translate(${dx}px, ${dy}px)`;
-      el.style.transition = 'none';
-      el.style.zIndex = '5';
-      moving.push(el);
-    }
-  });
-  if (moving.length) {
-    requestAnimationFrame(() => {
-      moving[0].getBoundingClientRect();
-      for (const el of moving) {
-        el.style.transition = 'transform .22s cubic-bezier(.2, .8, .2, 1)';
-        el.style.transform = '';
-        const done = () => { el.style.transition = ''; el.style.transform = ''; el.style.zIndex = ''; };
-        el.addEventListener('transitionend', done, { once: true });
-        setTimeout(done, 260);
-      }
-    });
+  try {
+    sel = null;
+    if (handMade) { setUndo(new Map(S.hands[0].map(t => [t.id, { r: t.r, x: t.x }]))); handMade = false; }
+    animateRack(() => arrangeRack(mode));
+  } catch (err) {                                                         // bir şey ters giderse sessizce yutma: ekrana yaz
+    console.error(err);
+    flash(`Dizme hatası: ${err && err.message}`);
   }
 }
 document.querySelectorAll('[data-arrange]').forEach(b => b.onclick = () => smoothArrange(b.dataset.arrange));
+if ($('undo-arr')) $('undo-arr').onclick = undoArrange;
+document.addEventListener('keydown', e => {                              // Ctrl/Cmd+Z: son dizmeyi geri al
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && document.activeElement !== $('title-input')) { e.preventDefault(); undoArrange(); }
+});
 window.Game = { newGame, openSave, stop, current: () => cur, LEVEL_NAMES };                 // ayarlar paneli (settings.js) için
 function updateSoundIcons() {
   if (typeof Sound === 'undefined') return;
@@ -446,6 +652,13 @@ function updateSoundIcons() {
   }
   if ($('sound-btn')) $('sound-btn').title = muted ? 'Sesi Aç' : 'Sesi Kapat';
 }
+if ($('music-btn')) $('music-btn').onclick = () => {                      // müziği değiştir: her basışta yeni parça sentezlenir
+  if (typeof Sound === 'undefined') return;
+  // yarı yarıya: 7 hazır parçadan (çalanın dışında) rastgele biri ya da sıfırdan sentezlenen yeni bir parça
+  const cur = Music.current(), others = [0, 1, 2, 3, 4, 5, 6].filter(i => i !== cur);
+  if (Math.random() < 0.5) Sound.setTrack(others[Math.floor(Math.random() * others.length)]); else Sound.surprise();
+  flash(`♪ ${Music.info().name}${Sound.isMuted() ? ' (ses kapalı)' : ''}`);
+};
 if ($('sound-btn')) {
   $('sound-btn').onclick = () => {
     if (typeof Sound !== 'undefined') {
