@@ -8,19 +8,6 @@ const Sound = (() => {
   let musicTimer = null;
   let chordIndex = 0;
 
-  // Modern, dinlendirici ambient piyano / Rhodes akorları (Retro olmayan, sıcak ve akıcı)
-  // [Notaların Hz frekansları, Akor süresi saniye]
-  const CHORDS = [
-    // Dm9: D3, A3, C4, E4, F4
-    [[146.83, 220.00, 261.63, 329.63, 349.23], 4.8],
-    // Bbmaj7: Bb2, F3, A3, D4
-    [[116.54, 174.61, 220.00, 293.66], 4.8],
-    // Gm9: G2, D3, F3, A3, Bb3
-    [[98.00, 146.83, 174.61, 220.00, 233.08], 4.8],
-    // A7sus4 -> A: A2, E3, G3, D4
-    [[110.00, 164.81, 196.00, 293.66], 4.8]
-  ];
-
   function getCtx() {
     if (!ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -135,78 +122,28 @@ const Sound = (() => {
     osc.stop(now + 0.045);
   }
 
-  // 4. Modern, Dinlendirici Sakin Ambient Müzik
-  // (Sıcak Rhodes/Piyano tarzı harmonik filtreli yumuşak akorlar)
-  function playNextAmbientChord() {
-    if (!isMusicPlaying || isMuted) {
-      isMusicPlaying = false;
-      return;
-    }
-    const ac = getCtx();
-    if (!ac) return;
-
-    const [notes, dur] = CHORDS[chordIndex];
-    chordIndex = (chordIndex + 1) % CHORDS.length;
-
-    const now = ac.currentTime;
-
-    // Akor içindeki her bir notayı yumuşak bir sıcaklıkla çal
-    notes.forEach((freq, i) => {
-      const osc = ac.createOscillator();
-      const noteGain = ac.createGain();
-      const filter = ac.createBiquadFilter();
-
-      // Akustik Rhodes / Elektrik Piyano sıcaklığı (Sinüs + Yumuşak Lowpass)
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now);
-
-      // Sıcak analog alçak geçiren filtre (retro 8-bit sesleri tamamen yok eder)
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(550, now);
-      filter.Q.setValueAtTime(1.0, now);
-
-      // Çok yumuşak giriş (Attack 0.35s) ve uzun ferah sönüm (Release)
-      const noteOffset = now + i * 0.06; // Hafif kırık akor (arpej) hissi
-      noteGain.gain.setValueAtTime(0.0001, noteOffset);
-      noteGain.gain.linearRampToValueAtTime(0.32, noteOffset + 0.35);
-      noteGain.gain.exponentialRampToValueAtTime(0.0001, noteOffset + dur);
-
-      osc.connect(filter);
-      filter.connect(noteGain);
-      noteGain.connect(musicGain);
-
-      osc.start(noteOffset);
-      osc.stop(noteOffset + dur + 0.1);
-    });
-
-    if (musicTimer) clearTimeout(musicTimer);
-    musicTimer = setTimeout(() => {
-      if (isMusicPlaying && !isMuted) {
-        playNextAmbientChord();
-      } else {
-        isMusicPlaying = false;
-      }
-    }, (dur - 0.4) * 1000);
-  }
-
+  // 4. Fon müziği: music.js canlı sentezler (7 hazır parça + sürpriz). Seçim localStorage'da saklanır.
   function startMusic() {
-    if (isMuted) return;
+    if (isMuted || typeof Music === 'undefined') return;
     const ac = getCtx();
     if (!ac) return;
-    if (ac.state === 'suspended') {
-      ac.resume().catch(() => {});
-    }
-    stopMusic(); // Varsa önceki zamanlayıcıyı güvenle temizle
     isMusicPlaying = true;
-    playNextAmbientChord();
+    Music.start(ac, masterGain);
   }
-
   function stopMusic() {
     isMusicPlaying = false;
-    if (musicTimer) {
-      clearTimeout(musicTimer);
-      musicTimer = null;
-    }
+    if (typeof Music !== 'undefined') Music.stop();
+  }
+  function setTrack(i) {
+    try { localStorage.setItem('okey.music_track', String(i)); } catch (e) {}
+    Music.setTrack(i);
+    if (!isMuted && !Music.isPlaying()) startMusic();
+  }
+  function surprise() {                                                   // farklı müzik sentezle
+    const r = Music.surprise();
+    try { localStorage.setItem('okey.music_track', 'surprise'); } catch (e) {}
+    if (!isMuted && !Music.isPlaying()) startMusic();
+    return r;
   }
 
   function toggleMute() {
@@ -233,6 +170,8 @@ const Sound = (() => {
   function init() {
     try {
       isMuted = localStorage.getItem('okey.sound_muted') === '1';
+      const t = localStorage.getItem('okey.music_track');
+      if (typeof Music !== 'undefined') { if (t === 'surprise') Music.surprise(); else if (t != null) Music.setTrack(+t || 0); }
     } catch (e) {}
 
     const unlock = () => {
@@ -258,6 +197,8 @@ const Sound = (() => {
     startMusic,
     stopMusic,
     toggleMute,
+    setTrack,
+    surprise,
     isMuted: () => isMuted
   };
 })();
