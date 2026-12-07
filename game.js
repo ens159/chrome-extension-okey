@@ -12,6 +12,7 @@ const WIN = new URLSearchParams(location.search).has('win') || (typeof chrome !=
 let zoom = 1;                                                             // pencere modunda masanın ölçeği
 let tut = null;                                                           // etkileşimli rehber durumu: { step, back, junk, need, hold }
 let S = null, cur = null, timer = null, anim = null, drag = null, sel = null, animFin = false, hintHTML = '', hintTmr = null;   // cur: açık kayıt {id, name, created}; sel: tıklanarak seçilen taş
+let shownResult = '', LG = { lp: 0, matches: 0, firsts: 0 }, awarding = null, freshLP = null, resultHold = 0;            // shownResult: çizili sonuç ekranı (animasyon yeniden başlamasın); LG: lig durumu   // cur: açık kayıt {id, name, created}; sel: tıklanarak seçilen taş
 // ---- karakterler: 15 kişi, her oyunda Math.random ile 3'ü masaya oturur ----
 // Yüzler özelliklerden üretilir (48×48 SVG, kalın kontur). Her yüzde ayrı göz (.el/.er), kaş (.bl/.br) ve ağız katmanları
 // var: .m-n normal, .m-h gülen, .m-a sinirli. CSS, avatardaki sınıfa (happy / wink / mad) göre hangisinin görüneceğini seçer.
@@ -288,37 +289,67 @@ function arrangeRack(mode) {
   for (const [t, r, x] of place) { t.r = r; t.x = x; }
 }
 
-// Her yeni oyunda bot zorluğunu sor. cancelable=false: vazgeçilemez (ilk açılış, açık oyun silindi)
+// Her yeni maçta zorluk ve maç uzunluğu sorulur. cancelable=false: vazgeçilemez (ilk açılış, açık oyun silindi)
+// "Başla" ile maç açılır. Zorluk ve uzunluk arttıkça LP artar (ayrıntı league.js'te).
+let lastPick = { level: 'normal', len: 'classic' };
+try { Object.assign(lastPick, JSON.parse(localStorage.getItem('okey.pick')) || {}); } catch (e) {}
 function askLevel(cancelable) {
-  const pre = (S && S.level) || 'normal';
-  document.querySelectorAll('[data-level]').forEach(b => b.classList.toggle('sel', b.dataset.level === pre));
+  const pick = { ...lastPick };
+  const paint = () => {
+    document.querySelectorAll('[data-level]').forEach(b => {
+      b.classList.toggle('sel', b.dataset.level === pick.level);
+    });
+    document.querySelectorAll('[data-len]').forEach(b => b.classList.toggle('sel', b.dataset.len === pick.len));
+  };
+  paint();
   $('level-cancel').hidden = !cancelable;
   $('level-pick').hidden = false;
   return new Promise(res => {
     const done = v => { $('level-pick').hidden = true; document.removeEventListener('keydown', esc, true); res(v); };
-    const esc = e => { if (e.key === 'Escape' && cancelable) { e.stopPropagation(); done(null); } };
+    const esc = e => {
+      if (e.key === 'Escape' && cancelable) { e.stopPropagation(); done(null); }
+      else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); $('level-start').click(); }
+    };
     document.addEventListener('keydown', esc, true);
-    document.querySelectorAll('[data-level]').forEach(b => b.onclick = () => done(b.dataset.level));
+    document.querySelectorAll('[data-level]').forEach(b => b.onclick = () => { pick.level = b.dataset.level; paint(); });
+    document.querySelectorAll('[data-len]').forEach(b => b.onclick = () => { pick.len = b.dataset.len; paint(); });
+    $('level-start').onclick = () => {
+      lastPick = { ...pick }; try { localStorage.setItem('okey.pick', JSON.stringify(lastPick)); } catch (e) {}
+      done({ ...pick });
+    };
     $('level-cancel').onclick = () => done(null);
   });
 }
 function stop() { clearTimeout(timer); cur = null; }                      // açık oyunu bırak (silinmeden önce)
-async function newGame(cancelable = true) {
-  const level = await askLevel(cancelable && !!cur);
-  if (!level) return false;
-  Tutorial.abort();                                                       // rehberin ortasında yeni oyun: alıştırma bırakılır
-  clearTimeout(timer); cur = null; sel = null;                            // eski oyunun bekleyen bot hamlesi/kaydı araya girmesin
+// Yeni bir el dağıt: aynı maç, aynı rakipler; dağıtan (ilk atan) her elde sırayla değişir
+function deal(level, bots, match) {
   const deck = Okey.newDeck();
   const ind = deck.splice(deck.findIndex(t => !t.fake), 1)[0];            // gösterge sahte okey olamaz
   const okey = { c: ind.c, n: ind.n % 13 + 1 };
-  const starter = Math.floor(Math.random() * 4);
+  const starter = match.dealer;
   const hands = [0, 1, 2, 3].map(p => deck.splice(0, p === starter ? 15 : 14));
+  S = { deck, hands, discards: [[], [], [], []], ind, okey, turn: starter, phase: 'discard', over: false, winner: null, level, bots, taken: [[], [], [], []], match };
+  resetMoods(); setUndo(null); handMade = false; sel = null; shownResult = '';
+  layout();
+}
+async function newGame(cancelable = true, preset = null) {
+  const pick = preset || await askLevel(cancelable && !!cur);
+  if (!pick) return false;
+  Tutorial.abort();                                                       // rehberin ortasında yeni maç: alıştırma bırakılır
+  clearTimeout(timer); cur = null; sel = null;                            // eski oyunun bekleyen bot hamlesi/kaydı araya girmesin
+  const len = League.LENS[pick.len] ? pick.len : 'classic', start = League.LENS[len].start;
+  const match = { len, start, scores: [start, start, start, start], hand: 1, dealer: Math.floor(Math.random() * 4), done: false, last: null, lp: null };
   const taken = (await Store.list()).map(sv => sv.name);
-  S = { deck, hands, discards: [[], [], [], []], ind, okey, turn: starter, phase: 'discard', over: false, winner: null, level, bots: pickBots(), taken: [[], [], [], []] };
-  resetMoods(); setUndo(null); handMade = false;
+  deal(pick.level, pickBots(), match);
   cur = { id: Store.newId(), name: Store.randomName(taken), created: Date.now() };
-  Store.setCurrent(cur.id); showTitle(); layout(); next();
+  Store.setCurrent(cur.id); showTitle(); next();
   return true;
+}
+// Maç sürüyorsa sıradaki eli dağıt
+function nextHand() {
+  if (!S || !S.match || S.match.done || !S.over) return;
+  const m = S.match; m.hand++; m.dealer = (m.dealer + 1) % 4; m.last = null;
+  deal(S.level, S.bots, m); showTitle(); next();
 }
 function openSave(sv) {
   Tutorial.abort();                                                       // rehber açıkken kayıt yüklendiyse alıştırma bırakılır
@@ -327,33 +358,47 @@ function openSave(sv) {
   S.level = S.level || 'normal';                                          // zorluk eklenmeden önceki kayıtlar
   if (!Array.isArray(S.taken) || S.taken.length !== 4) S.taken = [[], [], [], []];   // kim yerden ne aldı (herkesin gördüğü bilgi)
   if (!Array.isArray(S.bots) || S.bots.length !== 3 || !S.bots.every(i => CHARS[i])) S.bots = pickBots();   // karakterler eklenmeden önceki kayıtlar
-  resetMoods(); setUndo(null); handMade = false;
+  if (!S.match || !League.LENS[S.match.len]) {                            // puanlı maç gelmeden önceki kayıtlar: Klasik maçın ilk eli
+    const st = League.LENS.classic.start;
+    S.match = { len: 'classic', start: st, scores: [st, st, st, st], hand: 1, dealer: S.turn, done: false, last: null, lp: null };
+  }
+  resetMoods(); setUndo(null); handMade = false; shownResult = '';
   if (S.hands[0].some(t => t.x == null)) {                                // eski kayıt: 2×16 sabit hücre (t.s) düzeni
     if (S.hands[0].some(t => t.s == null)) layout();
     else S.hands[0].forEach(t => { t.r = t.s >= 16 ? 1 : 0; t.x = t.s % 16; delete t.s; });
   }
   Store.setCurrent(cur.id); showTitle(); next();
 }
-function save() { return cur && S && !S.over && !tut ? Store.put({ ...cur, updated: Date.now(), state: S }) : Promise.resolve(); }   // biten oyun kaydedilmez, özeti tutulur
-// Oyun bitti: özeti istatistiklere ekle, tam kaydı sil (biten oyunlar depolamada birikmesin)
+// Kayıt: el sürerken ve maç sürerken (el bitmiş, "Sonraki El" bekleniyor olsa da) tutulur.
+// Maç bitince tam kayıt silinir; özeti istatistiklerde kalır (biten oyunlar depolamada birikmesin).
+const live = () => !!S && (!S.over || !!(S.match && !S.match.done));
+function save() { return cur && S && !tut && live() ? Store.put({ ...cur, updated: Date.now(), state: S }) : Promise.resolve(); }
+// El bitti: özeti istatistiklere ekle (el başına bir kez). Maç bittiyse tam kaydı sil.
 function recordEnd() {
   if (!S || !S.over || S.recorded || !cur || tut) return;
   S.recorded = true;
-  const fin = S.center && S.center[0], w = S.winner;
-  const how = w < 0 || !fin ? '' : Okey.isOk(fin, S.okey) ? 'okey' : Okey.isPairHand(S.hands[w], S.okey) ? 'pairs' : '';
-  Store.addHistory({ t: Date.now(), lv: S.level || 'normal', w, who: w > 0 ? who(w).name : null, moves: S.moves || null, how });
-  Store.remove(cur.id); Store.setCurrent(null);
+  const l = S.match && S.match.last, fin = S.center && S.center[0], w = S.winner;
+  const okey = l ? l.okey : !!(fin && Okey.isOk(fin, S.okey));
+  const pairs = l ? l.pairs : !!(w >= 0 && fin && Okey.isPairHand(S.hands[w], S.okey));
+  const how = w < 0 ? '' : okey && pairs ? 'both' : okey ? 'okey' : pairs ? 'pairs' : '';
+  Store.addHistory({ t: Date.now(), lv: S.level || 'normal', w, who: w > 0 ? who(w).name : null, moves: S.moves || null, how, len: S.match ? S.match.len : null, pts: l ? l.pts : 0, mid: cur.id });
+  if (!S.match || S.match.done) { Store.remove(cur.id); Store.setCurrent(null); }
 }
-// Açılışta: eski sürümlerden kalan bitmiş tam kayıtları özete çevir ve sil
+// Açılışta: eski sürümlerden kalan bitmiş tam kayıtları özete çevir ve sil (süren maçın bitmiş eli dokunulmaz)
 async function archiveFinished() {
   for (const sv of await Store.list()) {
-    if (!sv.state || !sv.state.over) continue;
-    await Store.addHistory({ t: sv.updated || sv.created || Date.now(), lv: sv.state.level || 'normal', w: sv.state.winner ?? -1, who: null, moves: null, how: '' });
+    const st = sv.state; if (!st || !st.over || (st.match && !st.match.done)) continue;
+    await Store.addHistory({ t: sv.updated || sv.created || Date.now(), lv: st.level || 'normal', w: st.winner ?? -1, who: null, moves: null, how: '' });
     await Store.remove(sv.id);
   }
 }
 function next() {
-  clearTimeout(timer); render(); anim = null; animFin = false; save(); recordEnd();
+  clearTimeout(timer);
+  const fx = animFin && S.center && S.center[0], okeyFin = !!(fx && Okey.isOk(fx, S.okey));
+  if (fx) { resultHold = Date.now() + (gfx() === 'low' ? 300 : okeyFin ? 2100 : 1000); setTimeout(() => S && S.over && render(), resultHold - Date.now() + 30); }
+  render(); anim = null; animFin = false; recordEnd(); save();
+  if (fx) finishFX(okeyFin);   // önce özet (kayıtta "işlendi" işareti olsun), sonra kayıt
+  if (S.over && S.match && S.match.done && !S.match.lp) awardLP();        // maç bitti: sıralama puanını bir kez işle
   if (S.turn === 0) nagReset();                                           // sabırsızlık sayacı sıranın başından başlar
   if (!S.over && S.turn !== 0) timer = setTimeout(botPlay, 750 + Math.random() * 650);   // düşünme süresi her hamlede biraz farklı
   Tutorial.tick();
@@ -374,14 +419,24 @@ function discard(p, i) {
   S.discards[p].push(t); anim = p; S.moves = (S.moves || 0) + 1;
   S.turn = (p + 1) % 4; S.phase = 'draw';
   // Deste bittiyse sıradaki oyuncu son atılan taşı yalnızca onunla bitirebiliyorsa alabilir; yoksa el berabere.
-  if (!S.deck.length && Okey.findWin(S.hands[S.turn].concat(t), S.okey) < 0) { S.over = true; S.winner = -1; }
+  if (!S.deck.length && Okey.findWin(S.hands[S.turn].concat(t), S.okey) < 0) { S.over = true; S.winner = -1; endHand(false); }
   return true;
 }
 // Eli bitir: kalan son taşı ortaya at. Oyun yalnızca bu hamleyle biter; atma alanına atmak asla bitirmez.
-function finish(p, i) {
+// pairs: el çift olarak bitti mi (puan iki katı)
+function finish(p, i, pairs = false) {
   if (i < 0 || i >= S.hands[p].length) return false;
   S.center = [S.hands[p].splice(i, 1)[0]]; animFin = true; S.moves = (S.moves || 0) + 1;
-  S.over = true; S.winner = p; return true;
+  S.over = true; S.winner = p; endHand(pairs); return true;
+}
+// El bitti: bitiren dışındaki herkesin puanı düşer; biri 0'a inerse maç biter. Bir el yalnızca bir kez işlenir.
+function endHand(pairs) {
+  const m = S.match; if (!m || m.last) return;
+  const fin = S.center && S.center[0], okeyThrow = !!(fin && Okey.isOk(fin, S.okey));
+  const pts = S.winner >= 0 ? League.handPoints(okeyThrow, pairs) : 0;
+  if (pts) for (let q = 0; q < 4; q++) if (q !== S.winner) m.scores[q] -= pts;
+  m.last = { winner: S.winner, pts, okey: okeyThrow, pairs: !!pairs };
+  if (Math.min(...m.scores) <= 0) m.done = true;
 }
 // Istakadaki taşları gruplara böl: aynı satırda birbirine değen (aralarında taş sığacak boşluk olmayan) taşlar bir grup
 function rackGroups(tiles) {
@@ -400,8 +455,10 @@ function humanFinish(idx) {
   if (idx < 0 || !S || S.over || S.turn !== 0 || S.phase !== 'discard') return false;
   if (!Tutorial.allows('finish')) return false;
   const t = S.hands[0][idx];
-  if (!Okey.rackWins(rackGroups(S.hands[0].filter(x => x !== t)), S.okey)) { flash(I18N.t('not_arranged')); return false; }
-  sel = null; finish(0, idx); next(); Tutorial.done('finish');
+  const groups = rackGroups(S.hands[0].filter(x => x !== t));
+  if (!Okey.rackWins(groups, S.okey)) { flash(I18N.t('not_arranged')); return false; }
+  const pairs = groups.every(g => Okey.isPairs(g, S.okey)) && !groups.every(g => Okey.isGroup(g, S.okey));
+  sel = null; finish(0, idx, pairs); next(); Tutorial.done('finish');
   for (let p = 1; p < 4; p++) setMood(p, 'mad', 0);                       // kaybedenler sinirli
   if (typeof Sound !== 'undefined') Sound.playDiscard();
   return true;
@@ -527,8 +584,9 @@ function botPlay() {
     react(p, Okey.bestValue(h, S.okey) - before, fromFloor);
   }
   const i = Okey.botDiscard(h, S.okey, lv, S.taken && S.taken[(p + 1) % 4]);   // sıradakinin topladığı taşlara yakın taş vermemeye çalışır
-  if (Okey.canWin(h.filter((_, k) => k !== i), S.okey)) {
-    finish(p, i);
+  const rest = h.filter((_, k) => k !== i);
+  if (Okey.canWin(rest, S.okey)) {
+    finish(p, i, Okey.isPairHand(rest, S.okey));                                        // çifte de dizilebiliyorsa bot çift ilan eder (daha çok puan)
     for (let q = 1; q < 4; q++) setMood(q, q === p ? 'happy' : 'mad', 0);   // kazanan güler, diğerleri sinirlenir
     say(p, 'happy');
   } else discard(p, i);   // bot eli bitirince son taşı ortaya atar
@@ -544,16 +602,19 @@ function tileHTML(t, k, cls = '', sty = '') {
 function render() {
   const me = S.hands[0], mine = S.turn === 0 && !S.over;
   const canDraw = mine && S.phase === 'draw', canDisc = mine && S.phase === 'discard';
-  const w = canDisc ? Okey.findWin(me, S.okey) : -1, wid = w >= 0 ? me[w].id : -1;
+  // Bitebiliyor musun? Okeyi atarak bitebiliyorsan parlayan taş okeydir ve kalp gibi atar ("beni at")
+  const okWin = canDisc ? me.find(t => Okey.isOk(t, S.okey) && Okey.canWin(me.filter(x => x !== t), S.okey)) : null;
+  const w = okWin ? me.indexOf(okWin) : canDisc ? Okey.findWin(me, S.okey) : -1, wid = w >= 0 ? me[w].id : -1;
   for (const [id, p] of [['right', 1], ['top', 2], ['left', 3]]) {
     const thinking = S.turn === p && !S.over;
     const c = who(p), seat = $(id);
     if (seat.dataset.ch !== c.name) {                                       // avatarı yalnızca karakter değişince yeniden çiz (göz kırpma animasyonu kesilmesin)
       seat.dataset.ch = c.name;
-      seat.innerHTML = `<div class="avatar a${p}">${faceSVG(c, p)}</div><div class="plate"><b></b><small></small></div><div class="bubble" aria-live="polite"></div>`;
+      seat.innerHTML = `<div class="avatar a${p}">${faceSVG(c, p)}</div><div class="plate"><b><span class="nm"></span><span class="pts"></span></b><small></small></div><div class="bubble" aria-live="polite"></div>`;
       applyMood(p);
     }
-    seat.querySelector('.plate b').textContent = c.name;
+    seat.querySelector('.plate .nm').textContent = c.name;
+    seat.querySelector('.plate .pts').textContent = S.match ? S.match.scores[p] : '';
     seat.querySelector('.plate small').innerHTML = thinking ? `<span class="dots">${I18N.t('thinking')}</span>` : I18N.t('tiles', { n: S.hands[p].length });
     $(id).classList.toggle('turn', S.turn === p && !S.over);
   }
@@ -561,13 +622,12 @@ function render() {
   // Desteden kalan taşa göre yığın yüksekliği
   const layers = Math.min(3, Math.ceil(S.deck.length / 18)) - 1;          // en çok 3 kat, kısa yığın
   let under = ''; for (let k = layers; k >= 1; k--) under += `<div class="t back" style="transform:translate(${k * 0.8}px, ${-k * 1.6}px)"></div>`;
-  $('center').innerHTML =
+  // bitiş efekti oynarken orta alan yeniden çizilmez (çizilirse çarpma animasyonu baştan başlar)
+  if (!(Date.now() < resultHold && document.querySelector('#center .pile.fin.slam'))) $('center').innerHTML =
     `<div class="felt"${S.over ? '' : ` data-turn="${S.turn}"`}><i class="edge e0"></i><i class="edge e1"></i><i class="edge e2"></i><i class="edge e3"></i>` +
-      // son atılanlar: köşedeki taştan önceki 4 taş, keçenin o oyuncuya bakan kenarında (kim ne attı bir bakışta)
-      [0, 1, 2, 3].map(p => `<div class="trail tr${p}">${S.discards[p].slice(-5, -1).map(t => tileHTML(t, '', 'mini-t')).join('')}</div>`).join('') +
       `<div class="pile"><div class="stack">${S.deck.length ? `${under}<div class="t back${canDraw ? ' glow' : ''}" id="deck"${canDraw ? ' data-k="deck" data-id="0"' : ''}></div><span class="count">${S.deck.length}</span>` : '<div class="dz"></div>'}</div><span class="label">${I18N.t('deck_label')}</span></div>` +
       `<div class="pile ind" title="${I18N.t('ind_tip')}">${tileHTML(S.ind)}<span class="label">${I18N.t('okey_label')}: <b style="color:var(--c${S.okey.c})">${S.okey.n}</b></span></div>` +
-      (fin ? `<div class="pile">${tileHTML(fin, '', animFin ? 'fly' : '', `--fx:${FIN[S.winner][0]}px;--fy:${FIN[S.winner][1]}px`)}<span class="label">${I18N.t('finish_label')}</span></div>` : '') +
+      (fin ? `<div class="pile fin${animFin ? ' slam' : ''}${Okey.isOk(fin, S.okey) ? ' okey' : ''}">${animFin ? '<i class="ring r1"></i><i class="ring r2"></i><i class="dust"></i>' : ''}${tileHTML(fin, '', animFin ? 'slam' : '', `--fx:${FIN[S.winner][0]}px;--fy:${FIN[S.winner][1]}px`)}<span class="label">${I18N.t('finish_label')}</span></div>` : '') +
       (mine ? `<div class="felt-foot"><span class="turn-pill hot">${I18N.t('your_turn')}</span></div>` : '') +
     `</div>`;
   for (let p = 0; p < 4; p++) {
@@ -578,7 +638,7 @@ function render() {
   let r = '';
   for (let row = 0; row < 2; row++) {
     r += `<div class="rr" data-r="${row}">`;
-    for (const t of me.filter(x => x.r === row)) r += tileHTML(t, 'rack', (t.id === wid || (tut && tut.step === 3 && t.id === tut.junk) ? 'win ' : '') + (t.id === sel ? 'sel' : ''), `left:calc(var(--cw) * ${+t.x.toFixed(3)})`);
+    for (const t of me.filter(x => x.r === row)) r += tileHTML(t, 'rack', (t.id === wid || (tut && tut.step === 3 && t.id === tut.junk) ? 'win ' : '') + (okWin && t === okWin ? 'beat ' : '') + (t.id === sel ? 'sel' : ''), `left:calc(var(--cw) * ${+t.x.toFixed(3)})`);
     r += '</div>';
   }
   $('rack').innerHTML = r;
@@ -587,16 +647,143 @@ function render() {
     if (el) { el.classList.add('lifted'); drag.el = el; }
     if (drag.at) preview(drag.k === 'rack' ? me.find(x => x.id === drag.id) : null, drag.at);
   }
-  const hint = S.over ? '' : canDraw ? I18N.t('hint_draw') : canDisc ? I18N.t(w >= 0 ? 'hint_win' : 'hint_disc')
+  const hint = S.over ? '' : canDraw ? I18N.t('hint_draw') : canDisc ? I18N.t(okWin ? 'hint_okey' : w >= 0 ? 'hint_win' : 'hint_disc')
     : I18N.t('hint_bot', { name: who(S.turn).name });
   hintHTML = hint ? `<span class="${mine ? 'go' : ''}">${hint}</span>` : '';
   $('hint').innerHTML = hintHTML;
   gaze();
-  $('result').hidden = !S.over || !!tut;                                    // alıştırmada tebrik rehber kartında
-  if (S.over) {
-    $('res-title').textContent = S.winner === 0 ? I18N.t('res_you') : S.winner > 0 ? I18N.t('res_bot', { name: who(S.winner).name }) : I18N.t('res_draw');
-    $('res-sub').textContent = I18N.t(S.winner === -1 ? 'sub_deck' : fin && Okey.isOk(fin, S.okey) ? 'sub_okey' : S.winner === 0 ? 'sub_you' : 'sub_lose');
+  if ($('my-score')) { $('my-score').hidden = !S.match; if (S.match) $('my-score').querySelector('b').textContent = S.match.scores[0]; }
+  renderRank();
+  const hold = Date.now() < resultHold;                                    // bitiş efekti oynarken sonuç ekranı bekler
+  $('result').hidden = !S.over || !!tut || hold;                           // alıştırmada tebrik rehber kartında
+  if (S.over && !tut) renderResult(); else shownResult = '';
+}
+
+// ---- bitiş efekti: taş keçeye çarpar (sarsıntı, halka, toz). Okeyle bitince büyük gösteri: ışık patlaması,
+// şok dalgası, kıvılcımlar ve "OKEY!" damgası. Sonuç ekranı bitene kadar bekler (resultHold).
+function finishFX(okey) {
+  const felt = document.querySelector('#center .felt');
+  if (felt && gfx() !== 'low') { felt.classList.remove('impact'); void felt.offsetWidth; felt.classList.add('impact'); }
+  if (typeof Sound !== 'undefined' && Sound.playSlam) setTimeout(() => Sound.playSlam(okey), gfx() === 'low' ? 0 : 450);
+  if (!okey || gfx() === 'low') return;
+  const tbl = $('table'), fx = document.createElement('div'), pile = document.querySelector('#center .pile.fin'), tile = pile && pile.querySelector('.t');
+  fx.className = 'okey-fx';
+  if (tile) {                                                             // taş henüz havada (transform): yerleşim konumunu kullan
+    const a = tbl.getBoundingClientRect(), b = pile.getBoundingClientRect();
+    fx.style.setProperty('--x', (b.left + b.width / 2 - a.left).toFixed(0) + 'px');
+    fx.style.setProperty('--y', (b.top + tile.offsetTop + tile.offsetHeight / 2 - a.top).toFixed(0) + 'px');
   }
+  let sparks = ''; for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2 + Math.random() * 0.2, v = 90 + Math.random() * 150; sparks += `<i style="--dx:${(Math.cos(a) * v).toFixed(0)}px;--dy:${(Math.sin(a) * v).toFixed(0)}px;--s:${(0.5 + Math.random()).toFixed(2)};--d:${(Math.random() * 0.15).toFixed(2)}s"></i>`; }
+  fx.innerHTML = `<div class="ofx-flash"></div><div class="ofx-rays"></div><div class="ofx-wave w1"></div><div class="ofx-wave w2"></div><div class="ofx-sparks">${sparks}</div><div class="ofx-stamp">OKEY!</div>`;
+  tbl.appendChild(fx);
+  tbl.classList.remove('shake'); void tbl.offsetWidth; tbl.classList.add('shake');
+  if (typeof Sound !== 'undefined' && Sound.playOkey) setTimeout(() => Sound.playOkey(), 500);
+  setTimeout(() => { fx.remove(); tbl.classList.remove('shake'); }, 2300);
+}
+
+// ---- el ve maç sonu ekranı ----
+const finKey = l => !l || l.winner < 0 ? 'fin_draw' : l.pairs && l.okey ? 'fin_both' : l.pairs ? 'fin_pairs' : l.okey ? 'fin_okey' : 'fin_normal';
+function standings(final) {
+  const m = S.match, order = [0, 1, 2, 3].sort((a, b) => m.scores[b] - m.scores[a] || a - b);
+  return `<div class="standings">${order.map(p => {
+    const lost = m.last && m.last.pts && m.last.winner !== p ? m.last.pts : 0, pct = Math.max(0, m.scores[p]) / m.start * 100;
+    const av = p ? faceSVG(who(p), 'r' + p) : League.emblem(League.rankOf(LG.lp));
+    return `<div class="st-row${p === 0 ? ' me' : ''}${m.last && m.last.winner === p ? ' won' : ''}${m.scores[p] <= 0 ? ' out' : ''}">` +
+      (final ? `<span class="st-place">${I18N.t('place_n', { n: League.placeOf(m.scores, p) })}</span>` : '') +
+      `<span class="st-av${p ? '' : ' em'}">${av}</span><b>${p ? who(p).name : I18N.t('you')}</b>` +
+      `<span class="st-bar"><i style="width:${pct.toFixed(1)}%"></i></span><span class="st-pts">${m.scores[p]}</span>` +
+      `<span class="st-d">${lost ? '−' + lost : ''}</span></div>`;
+  }).join('')}</div>`;
+}
+function renderResult() {
+  const m = S.match, l = m && m.last;
+  const key = [cur && cur.id, m && m.hand, m && m.done, !!(m && m.lp), I18N.lang()].join('|');
+  if (key === shownResult) return;
+  const first = !shownResult.startsWith([cur && cur.id, m && m.hand, m && m.done].join('|'));   // bu el için ilk çizim mi (animasyonlar yalnızca bir kez)
+  shownResult = key;
+  const card = $('result').querySelector('.card');
+  if (!m) { card.innerHTML = ''; return; }
+  const who0 = l && l.winner > 0 ? who(l.winner).name : '';
+  const title = !l || l.winner < 0 ? I18N.t('hand_draw') : l.winner === 0 ? I18N.t('hand_you') : I18N.t('hand_bot', { name: who0 });
+  const sub = I18N.t(finKey(l)) + (l && l.pts ? ' · ' + I18N.t('others_lose', { n: l.pts }) : '');
+  if (!m.done) {
+    card.className = 'card res-card';
+    card.innerHTML = `<div class="res-kicker">${I18N.t('hand_n', { n: m.hand })} · ${I18N.t('len_' + m.len)}</div>` +
+      `<div id="res-title">${title}</div><div id="res-sub">${sub}</div>${standings(false)}` +
+      `<div class="res-btns"><button class="btn primary" data-res="next">${I18N.t('next_hand')}</button></div>`;
+  } else {
+    const place = League.placeOf(m.scores, 0);
+    card.className = 'card res-card final p' + place;
+    card.innerHTML = `<div class="res-kicker">${I18N.t('match_over')} · ${levelName(S.level)} · ${I18N.t('len_' + m.len)}</div>` +
+      `<div class="res-head"><span class="res-place">${I18N.t('place_n', { n: place })}</span><div><div id="res-title">${place === 1 ? I18N.t('match_win') : I18N.t('match_place', { n: place })}</div><div id="res-sub">${title} · ${sub}</div></div></div>` +
+      standings(true) +
+      `<div class="lp-box"><span class="lp-em"></span><div class="lp-main"><div class="lp-row"><b class="lp-delta"></b><span class="lp-rank"></span></div><div class="lp-bar"><i></i></div><small class="lp-goal"></small></div></div>` +
+      `<div class="res-btns"><button class="btn" data-res="rematch">${I18N.t('rematch')}</button><button class="btn primary" data-res="new">${I18N.t('new_match')}</button></div>`;
+    if (m.lp) { showLP(m.lp, freshLP === m.lp); freshLP = null; }
+  }
+  if (first && l && l.pts && gfx() !== 'low') card.querySelectorAll('.st-d').forEach((d, i) => { if (d.textContent) d.style.animationDelay = `${0.25 + i * 0.06}s`; });
+  card.classList.toggle('anim', first);
+}
+// Sıralama puanı kutusu: LP sayacı ve ilerleme çubuğu dolar; rütbe atladıysa kutlama açılır
+function showLP(r, animate) {
+  const box = $('result').querySelector('.lp-box'); if (!box) return;
+  const before = r.before, after = r.after, R0 = League.rankOf(before), R1 = League.rankOf(after);
+  const setRank = lp => {
+    const k = League.rankOf(lp);
+    box.querySelector('.lp-em').innerHTML = League.emblem(k);
+    box.querySelector('.lp-rank').textContent = `${League.rankName(k)} · ${lp} LP`;
+  };
+  const goal = League.nextGoal(after, S.level, S.match.len);
+  box.querySelector('.lp-goal').textContent = goal ? I18N.t('to_next', { n: goal.need }) + ' · ' + I18N.t('next_goal', { level: levelName(S.level), len: I18N.t('len_' + S.match.len), k: goal.wins }) : I18N.t('max_rank');
+  const delta = box.querySelector('.lp-delta'), bar = box.querySelector('.lp-bar i');
+  const sign = r.delta > 0 ? '+' : r.delta < 0 ? '−' : '±';
+  delta.classList.toggle('neg', r.delta < 0);
+  if (!animate || gfx() === 'low') {
+    setRank(after); delta.textContent = `${sign}${Math.abs(r.delta)} LP`; bar.style.width = (League.progress(after) * 100).toFixed(1) + '%';
+    return;
+  }
+  setRank(before); bar.style.transition = 'none'; bar.style.width = (League.progress(before) * 100).toFixed(1) + '%';
+  const t0 = performance.now(), D = 1100;
+  const step = now => {
+    if (!box.isConnected) return;
+    const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
+    delta.textContent = `${sign}${Math.round(Math.abs(r.delta) * e)} LP`;
+    const lp = Math.round(before + (after - before) * e), rk = League.rankOf(lp);
+    // rütbe değişecekse çubuk taşar (yükseliş) ya da boşalır (düşüş); yeni rütbe ekranından sonra yeniden dolar
+    bar.style.width = (rk > R0 ? 100 : rk < R0 ? 0 : League.progress(lp) * 100).toFixed(1) + '%';
+    box.querySelector('.lp-rank').textContent = `${League.rankName(R0)} · ${lp} LP`;
+    if (k < 1) return requestAnimationFrame(step);
+    const after2 = () => { setRank(after); bar.style.width = '0%'; requestAnimationFrame(() => { bar.style.transition = ''; bar.style.width = (League.progress(after) * 100).toFixed(1) + '%'; }); renderRank(); };
+    if (R1 > R0) { box.classList.add('burst'); setTimeout(() => League.celebrate(R0, R1).then(after2), 450); }        // rütbe atladı: kutlama
+    else if (R1 < R0) { box.classList.add('sink'); setTimeout(() => League.demote(R0, R1).then(after2), 450); }        // rütbe düştü
+    else setRank(after);
+  };
+  const wait = Math.max(0, resultHold - Date.now()) + 650;                 // bitiş efekti sürerken değil, sonuç ekranı açılınca
+  setTimeout(() => { bar.style.transition = ''; requestAnimationFrame(step); }, wait);
+  if (typeof Sound !== 'undefined' && Sound.playTally && r.delta > 0) setTimeout(() => Sound.playTally(), wait);
+}
+// Maç bitince sıralamaya göre LP verilir (maç başına bir kez; kayıtla birlikte saklanır)
+async function awardLP() {
+  const m = S.match, mine = S; if (!m || !m.done || m.lp || awarding === m) return;
+  awarding = m;                                                           // aynı maç iki kez işlenmesin (kayda yazılmaz)
+  const lg = await League.load();
+  if (S !== mine || m.lp) { awarding = null; return; }
+  const place = League.placeOf(m.scores, 0), R0 = League.rankOf(lg.lp), delta = League.lpFor(S.level, m.len, place, R0);
+  const before = lg.lp, after = League.addLP(before, delta);
+  lg.lp = after; lg.matches++; if (place === 1) lg.firsts++; lg.peak = Math.max(lg.peak || 0, League.rankOf(after));
+  await League.save(lg); LG = lg;
+  m.lp = { place, delta: after - before, raw: delta, before, after }; awarding = null; freshLP = m.lp;
+  Store.addMatch({ t: Date.now(), lv: S.level, len: m.len, place, lp: after - before, after, hands: m.hand, scores: m.scores.slice() });
+  render();
+}
+// Üst çubuktaki rütbe rozeti: simge + bu rütbedeki ilerleme
+let rankShown = -1;
+function renderRank() {
+  const b = $('rank-btn'); if (!b) return;
+  const k = League.rankOf(LG.lp);
+  if (rankShown !== k) { rankShown = k; b.querySelector('.rb-em').innerHTML = League.emblem(k); }
+  b.querySelector('.rb-bar i').style.width = (League.progress(LG.lp) * 100).toFixed(1) + '%';
+  b.title = `${League.rankName(k)} · ${LG.lp} LP`;
 }
 
 // ---- sürükle-bırak: sol tıkla tutulan taş imleçle birlikte gider, ıstakadaki taşlar canlı olarak yer açar ----
@@ -737,15 +924,70 @@ document.addEventListener('click', e => {
   }
 });
 // ---- oyun adı: tıklayınca düzenlenir ----
-function showTitle() { $('level-chip').textContent = levelName(S.level); $('title').textContent = cur.name; $('title').hidden = false; $('title-input').hidden = true; }
+function showTitle() {
+  $('level-chip').textContent = levelName(S.level) + (S.match ? ` · ${I18N.t('len_' + S.match.len)} · ${I18N.t('hand_n', { n: S.match.hand })}` : '');
+  $('title').textContent = cur.name; $('title').hidden = false; $('title-input').hidden = true;
+}
 $('title').onclick = () => {
   const inp = $('title-input'); inp.value = cur.name;
   $('title').hidden = true; inp.hidden = false; inp.focus(); inp.select();
 };
 $('title-input').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); else if (e.key === 'Escape') { e.target.value = cur.name; e.target.blur(); } };
-$('title-input').onblur = e => { const v = e.target.value.trim(); if (v && v !== cur.name) { cur.name = v; save(); } showTitle(); };
+$('title-input').onblur = e => {
+  const v = e.target.value.trim(); if (v && v !== cur.name) { cur.name = v; save(); } showTitle();
+  if (v.toLowerCase() === DEV_NAME && !tut) devSeed();
+};
 
-$('again').onclick = () => newGame();
+// ---- test modu: oyun adı "admin_deneme" yapılınca örnek istatistik/lig verisi yüklenir ve el, okeyi atınca
+// biten duruma getirilir. Okeyi ortaya sürükleyince: kalp atışı → çarpma → OKEY! → maç biter → 1.lik → rütbe atlama.
+const DEV_NAME = 'admin_deneme';
+async function devSeed() {
+  clearTimeout(timer);
+  const deck = Okey.newDeck();
+  const take = (c, n) => deck.splice(deck.findIndex(t => !t.fake && t.c === c && t.n === n), 1)[0];
+  const ind = take(3, 6);                                                 // gösterge kırmızı 6 → okey kırmızı 7
+  const G = [[1, 3], [1, 4], [1, 5], [2, 9], [2, 10], [2, 11], [0, 12], [1, 12], [2, 12], [3, 12], [0, 1], [0, 2], [0, 3], [0, 4]];
+  const P = [[0, 0], [0, 1], [0, 2], [0, 4], [0, 5], [0, 6], [0, 8], [0, 9], [0, 10], [0, 11], [1, 0], [1, 1], [1, 2], [1, 3]];
+  const mine = G.map(([c, n], i) => Object.assign(take(c, n), { r: P[i][0], x: P[i][1] }));
+  mine.push(Object.assign(take(3, 7), { r: 1, x: 6 }));                   // fazla taş: okey → atınca el biter
+  const hands = [mine, deck.splice(0, 14), deck.splice(0, 14), deck.splice(0, 14)];
+  const discards = [deck.splice(0, 3), deck.splice(0, 3), deck.splice(0, 3), deck.splice(0, 3)];
+  // Kısa maç, rakiplerin puanı az: okeyle bitince (−4) maç biter ve sen birinci olursun
+  const match = { len: 'short', start: 10, scores: [10, 4, 3, 4], hand: 5, dealer: 0, done: false, last: null, lp: null };
+  S = { deck, hands, discards, ind, okey: { c: 3, n: 7 }, turn: 0, phase: 'discard', over: false, winner: null, level: 'normal', bots: (S && S.bots) || pickBots(), taken: [[], [], [], []], match, moves: 11 };
+  resetMoods(); setUndo(null); handMade = false; sel = null; shownResult = ''; resultHold = 0; freshLP = null; awarding = null;
+  // örnek geçmiş: 18 maç, her birinde birkaç el
+  const now = Date.now(), pick = a => a[Math.floor(Math.random() * a.length)], hist = [], mts = [];
+  let lp = 0;
+  for (let m = 0; m < 18; m++) {
+    const lv = pick(['easy', 'normal', 'normal', 'hard']), len = pick(['short', 'classic', 'classic', 'long']);
+    const place = pick([1, 1, 2, 2, 3, 4]), n = 3 + Math.floor(Math.random() * 6), t0 = now - (18 - m) * 6e7;
+    for (let h = 0; h < n; h++) {
+      const w = Math.random() < (place === 1 ? 0.45 : 0.2) ? 0 : Math.random() < 0.08 ? -1 : 1 + Math.floor(Math.random() * 3);
+      const how = w < 0 ? '' : pick(['', '', '', 'okey', 'pairs', 'both']);
+      hist.push({ t: t0 + h * 3e5, lv, w, who: w > 0 ? who(w).name : null, moves: w === 0 ? 8 + Math.floor(Math.random() * 14) : null, how, len,
+        pts: w < 0 ? 0 : League.handPoints(how === 'okey' || how === 'both', how === 'pairs' || how === 'both'), mid: 'dev' + m });
+    }
+    const d = League.lpFor(lv, len, place, League.rankOf(lp)), after = League.addLP(lp, d);
+    mts.push({ t: t0 + n * 3e5, lv, len, place, lp: after - lp, after, hands: n });
+    lp = after;
+  }
+  await Store.set({ history: hist, matches: mts });
+  // 1170 LP: At Hırsızı. Bu eli okeyle bitirip maçı 1. kapatınca +20 LP ile Çifte Giden'e yükselirsin.
+  LG = { lp: 1170, matches: mts.length, firsts: mts.filter(r => r.place === 1).length, peak: League.rankOf(1170) };
+  await League.save(LG);
+  try { localStorage.setItem('okey.tutorial', '1'); } catch (e) {}
+  rankShown = -1; renderRank(); showTitle(); next();
+  flash(I18N.t('dev_seed'));
+}
+
+$('result').addEventListener('click', e => {                               // el / maç sonu düğmeleri
+  const b = e.target.closest('[data-res]'); if (!b) return;
+  if (b.dataset.res === 'next') nextHand();
+  else if (b.dataset.res === 'rematch') newGame(true, { level: S.level, len: S.match.len });
+  else newGame();
+});
+if ($('rank-btn')) $('rank-btn').onclick = () => League.ladder();
 // Geri Al yalnızca oyuncu taşları kendi eliyle dizdiyse anlamlı: o düzen kaybolmasın.
 // Art arda Seri → Çift Diz'de elle yapılmış ilk düzen saklı kalır.
 let handMade = false;
@@ -786,7 +1028,7 @@ document.addEventListener('keydown', e => {                              // Ctrl
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && document.activeElement !== $('title-input')) { e.preventDefault(); undoArrange(); }
 });
 window.Game = { newGame, openSave, stop, current: () => cur, state: () => S, levelName };
-document.addEventListener('langchange', () => { if (S && cur) { render(); showTitle(); } updateSoundIcons(); });                 // ayarlar paneli (settings.js) için
+document.addEventListener('langchange', () => { if (S && cur) { shownResult = ''; render(); showTitle(); } rankShown = -1; renderRank(); updateSoundIcons(); if ($('music-pop') && !$('music-pop').hidden) renderMusic(); });                 // ayarlar paneli (settings.js) için
 function updateSoundIcons() {
   if (typeof Sound === 'undefined') return;
   const muted = Sound.isMuted();
@@ -801,18 +1043,46 @@ function updateSoundIcons() {
   }
   if ($('sound-btn')) $('sound-btn').title = I18N.t(muted ? 'sound_on' : 'sound_off');
 }
-if ($('music-btn')) $('music-btn').onclick = () => {                      // müziği değiştir: her basışta yeni parça sentezlenir
-  if (typeof Sound === 'undefined') return;
-  // yarı yarıya: 7 hazır parçadan (çalanın dışında) rastgele biri ya da sıfırdan sentezlenen yeni bir parça
-  const cur = Music.current(), others = [0, 1, 2, 3, 4, 5, 6].filter(i => i !== cur);
-  if (Math.random() < 0.5) Sound.setTrack(others[Math.floor(Math.random() * others.length)]); else Sound.surprise();
-  flash(`♪ ${Music.info().name}${Sound.isMuted() ? ' ' + I18N.t('muted') : ''}`);
-};
+// ---- müzik paneli: 7 parça + sürpriz, tek tıkla çalar; müzik ve efekt sesi ayrı ayarlanır ----
+const MOOD_KEY = { lofi: 'mood_lofi', ambient: 'mood_ambient', caz: 'mood_jazz', 'hüzünlü': 'mood_sad', makam: 'mood_makam', synth: 'mood_synth', 'neşeli': 'mood_happy', 'sürpriz': 'mood_surprise' };
+function renderMusic() {
+  const list = $('trk-list'); if (!list || typeof Music === 'undefined') return;
+  const curT = Music.current(), playing = Music.isPlaying() && !Sound.isMuted();
+  const rows = Music.tracks().map((tr, i) => ({ i, name: I18N.t('trk_' + i), mood: I18N.t(MOOD_KEY[tr.mood] || 'mood_surprise') }));
+  rows.push({ i: 7, name: I18N.t('surprise'), mood: curT === 7 && I18N.lang() === 'tr' ? Music.info().name : I18N.t('surprise_d') });
+  list.innerHTML = rows.map(r => `<li><button type="button" data-trk="${r.i}" class="${r.i === curT ? 'sel' : ''}${r.i === curT && playing ? ' on' : ''}">` +
+    `<span class="eq"><i></i><i></i><i></i></span><b>${r.name}</b><small>${r.mood}</small></button></li>`).join('');
+  $('vol-music').value = Math.round(Sound.musicVolume() * 100);
+  $('vol-sfx').value = Math.round(Sound.sfxVolume() * 100);
+  $('music-muted').hidden = !Sound.isMuted();
+}
+function musicPop(show) {
+  const pop = $('music-pop'); if (!pop) return;
+  if (show == null) show = pop.hidden;
+  pop.hidden = !show; $('music-btn').classList.toggle('on', show);
+  if (show) renderMusic();
+}
+if ($('music-btn')) $('music-btn').onclick = e => { e.stopPropagation(); musicPop(); };
+if ($('trk-list')) $('trk-list').addEventListener('click', e => {
+  const b = e.target.closest('[data-trk]'); if (!b || typeof Sound === 'undefined') return;
+  if (Sound.isMuted()) { Sound.toggleMute(); updateSoundIcons(); }       // parça seçen müzik duymak ister
+  const i = +b.dataset.trk;
+  if (i === 7) Sound.surprise(); else Sound.setTrack(i);
+  renderMusic();
+});
+if ($('vol-music')) $('vol-music').oninput = e => Sound.setMusicVolume(e.target.value / 100);
+if ($('vol-sfx')) {
+  $('vol-sfx').oninput = e => Sound.setSfxVolume(e.target.value / 100);
+  $('vol-sfx').onchange = () => Sound.playClick();                          // bırakınca yeni düzeyi duyur
+}
+document.addEventListener('click', e => { const pop = $('music-pop'); if (pop && !pop.hidden && !e.target.closest('#music-pop, #music-btn')) musicPop(false); });
+document.addEventListener('keydown', e => { const pop = $('music-pop'); if (e.key === 'Escape' && pop && !pop.hidden) { e.stopPropagation(); musicPop(false); } }, true);
 if ($('sound-btn')) {
   $('sound-btn').onclick = () => {
     if (typeof Sound !== 'undefined') {
       Sound.toggleMute();
       updateSoundIcons();
+      if (!$('music-pop').hidden) renderMusic();
     }
   };
 }
@@ -980,8 +1250,9 @@ function tutorialBot() {
   await askLanguage();                                                    // ilk açılışta dil sorulur
   await Store.migrate(Okey.validState);
   await archiveFinished();
+  LG = await League.load(); renderRank();
   const id = await Store.currentId(), sv = id && await Store.load(id);
-  const ok = sv && Okey.validState(sv.state);
+  const ok = sv && Okey.validState(sv.state) && !(sv.state.over && !sv.state.match);   // maç öncesinden kalma bitmiş oyun açılmaz
   if (!Tutorial.seen()) Tutorial.start(ok ? sv.id : null);                 // ilk açılış: dilden sonra rehber, sonunda oyuna geçilir
   else if (ok) openSave(sv); else await newGame(false);
 })();

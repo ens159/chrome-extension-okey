@@ -51,7 +51,11 @@ const Store = (() => {
   const HIST = 'history', HMAX = 300;
   async function history() { const h = (await get(HIST))[HIST]; return Array.isArray(h) ? h.filter(r => r && typeof r === 'object') : []; }
   async function addHistory(rec) { const h = await history(); h.push(rec); await area.set({ [HIST]: h.slice(-HMAX) }); }
-  const clearHistory = () => area.remove(HIST);
+  // Biten maçlar: { t, lv, len, place, lp: kazanılan/kaybedilen LP, after: maç sonu LP, hands: el sayısı, scores }
+  const MH = 'matches';
+  async function matches() { const h = (await get(MH))[MH]; return Array.isArray(h) ? h.filter(r => r && typeof r === 'object') : []; }
+  async function addMatch(rec) { const h = await matches(); h.push(rec); await area.set({ [MH]: h.slice(-HMAX) }); }
+  const clearHistory = () => area.remove([HIST, MH]);
 
-  return { list, load, put, remove, currentId, setCurrent, newId, randomName, migrate, get, set: o => area.set(o), history, addHistory, clearHistory };
+  return { list, load, put, remove, currentId, setCurrent, newId, randomName, migrate, get, set: o => area.set(o), history, addHistory, clearHistory, matches, addMatch };
 })();

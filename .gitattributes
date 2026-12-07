@@ -1,0 +1,3 @@
+# Satır sonları her makinede LF olsun (Windows CRLF kaydı bütün dosyayı değişmiş gösteriyordu)
+* text=auto eol=lf
+*.png binary

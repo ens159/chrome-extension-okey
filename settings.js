@@ -28,10 +28,13 @@ function setOpt(key, v) {
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const when = ts => new Date(ts).toLocaleString(I18N.locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const level = st => Game.levelName(st.level) + ' · ';
-const status = st => !st.over ? I18N.t('st_ongoing') : st.winner === 0 ? I18N.t('st_won') : st.winner > 0 ? I18N.t('st_bot', { n: st.winner }) : I18N.t('st_draw');
+const ended = st => (st.match ? st.match.done : st.over);                 // puanlı maçta kayıt maç bitince "oynanmış" sayılır
+const status = st => st.match
+  ? (!st.match.done ? I18N.t('st_hand', { n: st.match.hand }) + ' · ' + st.match.scores[0] : I18N.t('st_place', { n: League.placeOf(st.match.scores, 0) }))
+  : !st.over ? I18N.t('st_ongoing') : st.winner === 0 ? I18N.t('st_won') : st.winner > 0 ? I18N.t('st_bot', { n: st.winner }) : I18N.t('st_draw');
 
 async function renderSaves() {                                            // yalnızca devam eden oyunlar; bitenler istatistiklerde
-  const saves = (await Store.list()).filter(sv => !(sv.state && sv.state.over)), curId = Game.current() && Game.current().id;
+  const saves = (await Store.list()).filter(sv => !(sv.state && ended(sv.state))), curId = Game.current() && Game.current().id;
   $('saves').innerHTML = saves.length ? saves.map(sv => `
     <li class="save${sv.id === curId ? ' cur' : ''}" data-id="${esc(sv.id)}">
       <div class="info"><b>${esc(sv.name)}</b><small>${sv.id === curId ? `<span class="tag">${I18N.t('open_tag')}</span> ` : ''}${level(sv.state)}${status(sv.state)} · ${when(sv.updated)}</small></div>
@@ -43,36 +46,66 @@ async function renderSaves() {                                            // yal
 // ---- istatistiklerim: biten oyunların özeti ----
 const pctFmt = x => new Intl.NumberFormat(I18N.locale(), { style: 'percent', maximumFractionDigits: 0 }).format(x);
 async function renderStats() {
-  const H = (await Store.history()).sort((a, b) => a.t - b.t), body = $('stats-body'), t = I18N.t;
-  if (!H.length) { body.innerHTML = `<p class="stats-empty">${esc(t('s_empty'))}</p>`; return; }
-  const g = H.length, mine = H.filter(r => r.w === 0), wins = mine.length;
+  const t = I18N.t, body = $('stats-body');
+  const [H, M, lg] = await Promise.all([Store.history(), Store.matches(), League.load()]);
+  H.sort((a, b) => a.t - b.t); M.sort((a, b) => a.t - b.t);
+  if (!H.length && !M.length) { body.innerHTML = `<p class="stats-empty">${esc(t('s_empty'))}</p>`; return; }
+  // --- rütbe ---
+  const rk = League.rankOf(lg.lp), goal = League.nextGoal(lg.lp, 'normal', 'classic');
+  const rankBox = `<div class="st-rank"><span class="st-rank-em">${League.emblem(rk)}</span><div class="st-rank-main">` +
+    `<small class="st-league">${esc(League.leagueName(rk))}</small><b>${esc(League.rankName(rk))}</b><small>${esc(t('lp_total', { n: lg.lp }))}${lg.peak > rk ? ` · ${esc(t('s_peak', { rank: League.rankName(lg.peak) }))}` : ''}</small>` +
+    `<span class="st-rank-bar"><i style="width:${(League.progress(lg.lp) * 100).toFixed(1)}%"></i></span>` +
+    `<small>${goal ? esc(t('to_next', { n: goal.need })) : esc(t('max_rank'))} · ${esc(League.factorsText(rk))}</small></div></div>`;
+  // --- maçlar ---
+  const g = M.length, firsts = M.filter(r => r.place === 1).length;
+  const avgPlace = g ? M.reduce((a, r) => a + r.place, 0) / g : null;
+  const fmt1 = x => new Intl.NumberFormat(I18N.locale(), { maximumFractionDigits: 1 }).format(x);
+  const places = [1, 2, 3, 4].map(k => M.filter(r => r.place === k).length);
+  const maxP = Math.max(1, ...places);
+  // --- eller ---
+  const hands = H.length, mine = H.filter(r => r.w === 0), wins = mine.length, lost = H.filter(r => r.w > 0).length, draws = H.filter(r => r.w < 0).length;
   let best = 0, run = 0; for (const r of H) { run = r.w === 0 ? run + 1 : 0; best = Math.max(best, run); }
   const mv = mine.map(r => r.moves).filter(Boolean), avg = mv.length ? Math.round(mv.reduce((a, b) => a + b, 0) / mv.length) : null;
-  const lv = ['easy', 'normal', 'hard'].map(l => { const a = H.filter(r => r.lv === l), w = a.filter(r => r.w === 0).length; return { l, g: a.length, w }; });
+  const okeyN = mine.filter(r => r.how === 'okey' || r.how === 'both').length, pairsN = mine.filter(r => r.how === 'pairs' || r.how === 'both').length;
+  const lv = ['easy', 'normal', 'hard'].map(l => { const a = H.filter(r => r.lv === l), w = a.filter(r => r.w === 0).length, m = M.filter(r => r.lv === l); return { l, g: a.length, w, m: m.length, f: m.filter(r => r.place === 1).length }; });
+  const lenName = k => t('len_' + k);
+  const recentM = M.slice(-6).reverse().map(r => `
+      <li class="${r.place === 1 ? 'won' : r.place === 4 ? 'lost' : 'draw'}"><i></i><span class="res">${esc(t('st_place', { n: r.place }))} <em class="${r.lp < 0 ? 'neg' : ''}">${r.lp > 0 ? '+' : r.lp < 0 ? '−' : '±'}${Math.abs(r.lp)} LP</em></span>
+        <small>${esc(Game.levelName(r.lv))} · ${esc(lenName(r.len))} · ${esc(t('s_hands_n', { n: r.hands }))}</small><time>${esc(when(r.t))}</time></li>`).join('');
   const result = r => r.w === 0 ? t('st_won') : r.w > 0 ? (r.who ? t('res_bot', { name: r.who }) : t('st_bot', { n: r.w })) : t('st_draw');
-  body.innerHTML = `
+  const howTxt = h => h === 'both' ? t('fin_both') : h === 'okey' ? t('s_okey') : h === 'pairs' ? t('s_pairs') : '';
+  const recentH = H.slice(-6).reverse().map(r => `
+      <li class="${r.w === 0 ? 'won' : r.w < 0 ? 'draw' : 'lost'}"><i></i><span class="res">${esc(result(r))}</span>
+        <small>${esc(Game.levelName(r.lv))}${r.how ? ` · ${esc(howTxt(r.how))}` : ''}${r.moves ? ` · ${esc(t('s_moves', { n: r.moves }))}` : ''}</small>
+        <time>${esc(when(r.t))}</time></li>`).join('');
+  body.innerHTML = rankBox + `
+    <h3>${esc(t('s_matches_h'))}</h3>
     <div class="kpis">
-      <div class="kpi"><b>${g}</b><small>${esc(t('s_games'))}</small></div>
-      <div class="kpi hi"><b>${pctFmt(wins / g)}</b><small>${esc(t('s_winrate'))}</small></div>
+      <div class="kpi"><b>${g}</b><small>${esc(t('s_matches'))}</small></div>
+      <div class="kpi hi"><b>${firsts}</b><small>${esc(t('s_firsts'))}</small></div>
+      <div class="kpi"><b>${g ? pctFmt(firsts / g) : '–'}</b><small>${esc(t('s_first_rate'))}</small></div>
+      <div class="kpi"><b>${avgPlace ? fmt1(avgPlace) : '–'}</b><small>${esc(t('s_avg_place'))}</small></div>
+    </div>
+    <div class="places">${places.map((n, i) => `<div class="pl p${i + 1}"><span>${esc(t('place_n', { n: i + 1 }))}</span><span class="bar"><i style="width:${(n / maxP * 100).toFixed(0)}%"></i></span><b>${n}</b></div>`).join('')}</div>
+    <h3>${esc(t('s_hands_h'))}</h3>
+    <div class="kpis">
+      <div class="kpi"><b>${hands}</b><small>${esc(t('s_hands'))}</small></div>
+      <div class="kpi hi"><b>${hands ? pctFmt(wins / hands) : '–'}</b><small>${esc(t('s_winrate'))}</small></div>
       <div class="kpi"><b>${best}</b><small>${esc(t('s_best'))}</small></div>
       <div class="kpi"><b>${avg ?? '–'}</b><small>${esc(t('s_avg'))}</small></div>
     </div>
+    <div class="finishes"><span class="chip-f won">${esc(t('st_won'))} <b>${wins}</b></span><span class="chip-f lost">${esc(t('s_lost'))} <b>${lost}</b></span><span class="chip-f">${esc(t('st_draw'))} <b>${draws}</b></span><span class="chip-f okey">${esc(t('s_okey'))} <b>${okeyN}</b></span><span class="chip-f">${esc(t('s_pairs'))} <b>${pairsN}</b></span></div>
     <h3>${esc(t('s_by_level'))}</h3>
     <div class="lvls">${lv.map(x => `
       <div class="lvl-row"><span class="lvl-name">${esc(Game.levelName(x.l))}</span>
         <span class="bar"><i style="width:${x.g ? Math.round(x.w * 100 / x.g) : 0}%"></i></span>
         <span class="lvl-num">${x.g ? pctFmt(x.w / x.g) : '–'}</span>
-        <small>${esc(t('s_wl', { w: x.w, g: x.g }))}</small></div>`).join('')}
+        <small>${esc(t('s_wl', { w: x.w, g: x.g }))}${x.m ? ` · ${esc(t('s_lvl_matches', { f: x.f, m: x.m }))}` : ''}</small></div>`).join('')}
     </div>
-    <div class="finishes"><span class="chip-f">${esc(t('s_okey'))} <b>${mine.filter(r => r.how === 'okey').length}</b></span><span class="chip-f">${esc(t('s_pairs'))} <b>${mine.filter(r => r.how === 'pairs').length}</b></span></div>
-    <h3>${esc(t('s_recent'))}</h3>
-    <ul class="recent">${H.slice(-8).reverse().map(r => `
-      <li class="${r.w === 0 ? 'won' : r.w < 0 ? 'draw' : 'lost'}"><i></i><span class="res">${esc(result(r))}</span>
-        <small>${esc(Game.levelName(r.lv))}${r.how ? ` · ${esc(t(r.how === 'okey' ? 's_okey' : 's_pairs'))}` : ''}${r.moves ? ` · ${esc(t('s_moves', { n: r.moves }))}` : ''}</small>
-        <time>${esc(when(r.t))}</time></li>`).join('')}
-    </ul>
+    ${M.length ? `<h3>${esc(t('s_recent_m'))}</h3><ul class="recent">${recentM}</ul>` : ''}
+    ${H.length ? `<h3>${esc(t('s_recent'))}</h3><ul class="recent">${recentH}</ul>` : ''}
     <button id="stats-reset" type="button" class="howto">${esc(t('s_reset'))}</button>`;
-  $('stats-reset').onclick = async e => {                                // iki tık: önce onay sorar
+  $('stats-reset').onclick = async e => {                                // iki tık: önce onay sorar (rütbe ve LP silinmez)
     const b = e.currentTarget;
     if (!b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = t('sure'); return; }
     await Store.clearHistory(); renderStats();
