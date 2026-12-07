@@ -572,7 +572,7 @@ html.dragging, html.dragging * { cursor: grabbing !important; }
 .btn.danger:hover, .btn.danger.confirm { background: #b82d29; color: #fff; border-color: #9c2420; }
 
 /* ---- grafik seçenekleri ---- */
-:root[data-gfx="low"] body { background: var(--bg); }
+:root[data-gfx="low"] body { background: var(--rack-mid); }        /* düşük grafik: dokusuz düz ahşap (çuha rengi masanın çerçevesini yok ediyordu) */
 :root[data-gfx="low"] #rack { background: var(--rack-mid); }
 :root[data-gfx="low"] *,
 :root[data-gfx="low"] *::before,
@@ -1412,4 +1412,5 @@ html.win, :root[data-theme="light"].win {
   background-size: 760px 200px, 100% 100%;
   background-attachment: fixed;
 }
-html.win body, :root[data-theme="light"].win body { background: none; box-shadow: none; }
+html.win body, :root[data-theme].win body, :root[data-gfx].win body { background: none; box-shadow: none; }   /* her tema ve grafik ayarında tek parça ahşap */
+:root[data-gfx="low"].win { background: var(--rack-mid); }
