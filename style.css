@@ -444,12 +444,10 @@ html.win body { flex: none; box-shadow: 0 0 40px rgba(0, 0, 0, 0.35); }
   pointer-events: none;
   cursor: grabbing;
   transform: scale(1.08) rotate(var(--rot, -2deg));
-  animation: pickup .16s cubic-bezier(.22, 1, .36, 1);
   transition: none !important;                                            /* imleci gecikmesiz izlesin (tema kuralları ezmesin) */
   box-shadow: inset 0 1px 0 var(--tile-hi), 0 1px 0 var(--tile-edge), 0 2.5px 0 var(--tile-edge2) !important;   /* altında düşen gölge yok */
 }
 .t.lifted { visibility: hidden; }
-@keyframes pickup { from { transform: scale(1) rotate(0deg); } }   /* tutunca taş yumuşakça büyüyüp kalkar */
 html.dragging, html.dragging * { cursor: grabbing !important; }
 .dz.hot { background: rgba(0, 0, 0, 0.26); box-shadow: inset 0 0 0 2px var(--accent), 0 0 14px var(--accent-glow); }
 #center.hot { border-radius: 12px; box-shadow: inset 0 0 0 2px var(--accent), 0 0 18px var(--accent-glow); }
@@ -1044,3 +1042,71 @@ body {
 /* düğmenin ikonu şu anki görünümün tersini gösterir: neye geçeceğini */
 :root:not([data-rack="flat"]) #rack-btn .r3d,
 :root[data-rack="flat"] #rack-btn .rflat { display: none; }
+
+/* ---- dil: tek düğme, basınca liste açılır ---- */
+.lang-pick { position: relative; }
+.lang-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 11px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: inherit;
+  cursor: pointer;
+  border: 1px solid var(--card-border);
+  border-radius: var(--rad);
+  background: rgba(127, 127, 127, 0.12);
+  transition: background .2s;
+}
+.lang-btn:hover { background: rgba(127, 127, 127, 0.2); }
+.lang-btn svg { opacity: .7; transition: transform .2s cubic-bezier(.22, 1, .36, 1); }
+.lang-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.lang-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 5;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border-radius: var(--rad);
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
+  animation: drop-in .18s cubic-bezier(.22, 1, .36, 1);
+}
+.lang-list button { display: block; width: 100%; padding: 6px 9px; font: inherit; font-size: 12px; text-align: left; color: inherit; cursor: pointer; border: 0; border-radius: 8px; background: none; }
+.lang-list button:hover, .lang-list button:focus-visible { background: rgba(127, 127, 127, 0.15); outline: none; }
+.lang-list button.sel { background: var(--accent); color: #17140c; font-weight: 800; }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-4px); } }
+
+/* ---- ilk açılış: dil seçimi ---- */
+.lang-card { width: 330px; }
+.lang-card .card-title { margin-bottom: 14px; min-height: 1.3em; }
+.lang-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.lang-grid button {
+  padding: 9px 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: inherit;
+  cursor: pointer;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: transparent;
+  transition: background .2s, border-color .2s, transform .12s;
+}
+.lang-grid button:hover, .lang-grid button:focus-visible { background: rgba(127, 127, 127, 0.12); outline: none; }
+.lang-grid button:active { transform: translateY(1px); }
+.lang-grid button.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: 0 0 0 1px var(--accent); }
+.lang-grid button:last-child:nth-child(odd) { grid-column: 1 / -1; }     /* 7. dil tek başına ortada değil, tam satır */
+
+/* ---- taşı al / bırak: yaylı büyüme, inişte yassılıp toparlanma ---- */
+@keyframes pickup { 0% { transform: scale(1) rotate(0deg); } 55% { transform: scale(1.15) rotate(var(--rot, -2deg)); } 100% { transform: scale(1.08) rotate(var(--rot, -2deg)); } }
+.t.floating { animation: pickup .22s cubic-bezier(.34, 1.36, .64, 1); }
+.t.land { transform-origin: 50% 100%; animation: land .34s cubic-bezier(.22, 1, .36, 1); }
+@keyframes land { 0% { transform: scale(1.07, .9); } 40% { transform: scale(.97, 1.04) translateY(-1.5px); } 70% { transform: scale(1.01, .99); } 100% { transform: none; } }

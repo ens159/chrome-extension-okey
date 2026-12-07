@@ -2,8 +2,12 @@
 const COLS = 17;                                                          // ıstaka: 2 satır × 17 hücre (bir satır hiç dolmaz: en çok 15 taş)
 const FLY = [[-40, 120], [0, 150], [210, 0], [0, -150]];                  // atılan taşın geldiği yön (animasyon)
 const FIN = [[0, 200], [200, 0], [0, -170], [-200, 0]];                   // bitiren taşın ortaya geldiği yön (0: sen, 1: sağ, 2: üst, 3: sol)
-const LEVEL_NAMES = { easy: 'Kolay', normal: 'Orta', hard: 'Zor' };
-const WIN = new URLSearchParams(location.search).has('win');              // ayrı pencerede mi açıldık?
+const levelName = l => I18N.t('lv_' + (l || 'normal'));                 // zorluk adı, seçili dilde
+I18N.apply();                                                            // sayfadaki işaretli metinleri seçili dile çevir
+// Araç çubuğu açılır penceresinde değil miyiz? (ayrı pencere ?win=1, ya da sayfa kendi sekmesinde açıldıysa)
+// Öyleyse masa pencereyi doldurana kadar ölçeklenir; pencere büyüdükçe o da büyür.
+const isPopup = () => { try { return chrome.extension.getViews({ type: 'popup' }).includes(window); } catch (e) { return innerWidth <= 800 && innerHeight <= 600; } };
+const WIN = new URLSearchParams(location.search).has('win') || (typeof chrome !== 'undefined' && !!chrome.extension && !isPopup());
 let zoom = 1;                                                             // pencere modunda masanın ölçeği
 let S = null, cur = null, timer = null, anim = null, drag = null, sel = null, animFin = false, hintHTML = '', hintTmr = null;   // cur: açık kayıt {id, name, created}; sel: tıklanarak seçilen taş
 // ---- karakterler: 15 kişi, her oyunda Math.random ile 3'ü masaya oturur ----
@@ -293,7 +297,7 @@ function flash(msg) {
 function humanFinish(idx) {
   if (idx < 0 || !S || S.over || S.turn !== 0 || S.phase !== 'discard') return false;
   const t = S.hands[0][idx];
-  if (!Okey.rackWins(rackGroups(S.hands[0].filter(x => x !== t)), S.okey)) { flash('Eller per/seri ya da çift olarak dizili değil'); return false; }
+  if (!Okey.rackWins(rackGroups(S.hands[0].filter(x => x !== t)), S.okey)) { flash(I18N.t('not_arranged')); return false; }
   sel = null; finish(0, idx); next();
   for (let p = 1; p < 4; p++) setMood(p, 'mad', 0);                       // kaybedenler sinirli
   if (typeof Sound !== 'undefined') Sound.playDiscard();
@@ -336,7 +340,15 @@ function flipMany(items, dur = 380) {
     setTimeout(() => { for (const m of moves) { m.el.style.transition = ''; m.el.style.willChange = ''; m.el.style.zIndex = ''; } }, dur + 30 + Math.max(...moves.map(m => m.delay)));
   }));
 }
-function animateTileIn(drawnId, fromRect) { flip(rackEl(drawnId), fromRect, { dur: 400 }); }
+// İniş: taş yerine varınca hafifçe yassılıp toparlanır (FLIP bittikten sonra, dönüşümler çakışmasın)
+function land(el, delay = 0) {
+  if (!el || gfx() === 'low') return;
+  setTimeout(() => {
+    el.classList.remove('land'); void el.offsetWidth; el.classList.add('land');
+    el.addEventListener('animationend', () => el.classList.remove('land'), { once: true });
+  }, delay);
+}
+function animateTileIn(drawnId, fromRect) { const el = rackEl(drawnId); flip(el, fromRect, { dur: 400 }); land(el, fromRect ? 380 : 0); }
 // Istakadaki taşların yerini değiştir (change), sonra hepsini soldan sağa küçük gecikmelerle yeni yerlerine kaydır
 function animateRack(change) {
   const first = new Map();
@@ -386,7 +398,8 @@ function humanDiscard(idx, from) {                                         // fr
   sel = null;
   if (!discard(0, idx)) return false;
   next();
-  flip(document.querySelector('#d0 .t'), fromRect, { dur: 340 });
+  const dEl = document.querySelector('#d0 .t');
+  flip(dEl, fromRect, { dur: 340 }); land(dEl, 320);
   if (typeof Sound !== 'undefined') Sound.playDiscard();
   return true;
 }
@@ -429,7 +442,7 @@ function render() {
       applyMood(p);
     }
     seat.querySelector('.plate b').textContent = c.name;
-    seat.querySelector('.plate small').innerHTML = thinking ? '<span class="dots">düşünüyor</span>' : S.hands[p].length + ' taş';
+    seat.querySelector('.plate small').innerHTML = thinking ? `<span class="dots">${I18N.t('thinking')}</span>` : I18N.t('tiles', { n: S.hands[p].length });
     $(id).classList.toggle('turn', S.turn === p && !S.over);
   }
   const fin = S.center && S.center[0];
@@ -438,10 +451,10 @@ function render() {
   let under = ''; for (let k = layers; k >= 1; k--) under += `<div class="t back" style="transform:translate(${k * 0.8}px, ${-k * 1.6}px)"></div>`;
   $('center').innerHTML =
     `<div class="felt">` +
-      `<div class="pile"><div class="stack">${S.deck.length ? `${under}<div class="t back${canDraw ? ' glow' : ''}" id="deck"${canDraw ? ' data-k="deck" data-id="0"' : ''}></div><span class="count">${S.deck.length}</span>` : '<div class="dz"></div>'}</div><span class="label">Deste</span></div>` +
-      `<div class="pile ind" title="Gösterge taşı: bir üstü (aynı renk) bu elin okeyi, yani joker">${tileHTML(S.ind)}<span class="label">Okey: <b style="color:var(--c${S.okey.c})">${S.okey.n}</b></span></div>` +
-      (fin ? `<div class="pile">${tileHTML(fin, '', animFin ? 'fly' : '', `--fx:${FIN[S.winner][0]}px;--fy:${FIN[S.winner][1]}px`)}<span class="label">Bitiş</span></div>` : '') +
-      (mine ? `<div class="felt-foot"><span class="turn-pill hot">Sıra sende</span></div>` : '') +
+      `<div class="pile"><div class="stack">${S.deck.length ? `${under}<div class="t back${canDraw ? ' glow' : ''}" id="deck"${canDraw ? ' data-k="deck" data-id="0"' : ''}></div><span class="count">${S.deck.length}</span>` : '<div class="dz"></div>'}</div><span class="label">${I18N.t('deck_label')}</span></div>` +
+      `<div class="pile ind" title="${I18N.t('ind_tip')}">${tileHTML(S.ind)}<span class="label">${I18N.t('okey_label')}: <b style="color:var(--c${S.okey.c})">${S.okey.n}</b></span></div>` +
+      (fin ? `<div class="pile">${tileHTML(fin, '', animFin ? 'fly' : '', `--fx:${FIN[S.winner][0]}px;--fy:${FIN[S.winner][1]}px`)}<span class="label">${I18N.t('finish_label')}</span></div>` : '') +
+      (mine ? `<div class="felt-foot"><span class="turn-pill hot">${I18N.t('your_turn')}</span></div>` : '') +
     `</div>`;
   for (let p = 0; p < 4; p++) {
     const d = last(S.discards[p]), can = canDraw && p === 3;
@@ -460,15 +473,15 @@ function render() {
     if (el) { el.classList.add('lifted'); drag.el = el; }
     if (drag.at) preview(drag.k === 'rack' ? me.find(x => x.id === drag.id) : null, drag.at);
   }
-  const hint = S.over ? '' : canDraw ? 'Sıra sende: desteden çek ya da soldaki taşı al' : canDisc ? (w >= 0 ? 'Elin bitiyor! Grupları diz, parlayan taşı ortaya sürükle' : 'Taşı sağ alta at; eli bitirmek için son taşı ortaya sürükle')
-    : `${who(S.turn).name} oynuyor`;
+  const hint = S.over ? '' : canDraw ? I18N.t('hint_draw') : canDisc ? I18N.t(w >= 0 ? 'hint_win' : 'hint_disc')
+    : I18N.t('hint_bot', { name: who(S.turn).name });
   hintHTML = hint ? `<span class="${mine ? 'go' : ''}">${hint}</span>` : '';
   $('hint').innerHTML = hintHTML;
   gaze();
   $('result').hidden = !S.over;
   if (S.over) {
-    $('res-title').textContent = S.winner === 0 ? 'Kazandın!' : S.winner > 0 ? `${who(S.winner).name} kazandı` : 'Berabere';
-    $('res-sub').textContent = S.winner === -1 ? 'Deste bitti.' : fin && Okey.isOk(fin, S.okey) ? 'Okey atarak bitti!' : S.winner === 0 ? 'Eli bitirdin.' : 'Bir dahaki sefere!';
+    $('res-title').textContent = S.winner === 0 ? I18N.t('res_you') : S.winner > 0 ? I18N.t('res_bot', { name: who(S.winner).name }) : I18N.t('res_draw');
+    $('res-sub').textContent = I18N.t(S.winner === -1 ? 'sub_deck' : fin && Okey.isOk(fin, S.okey) ? 'sub_okey' : S.winner === 0 ? 'sub_you' : 'sub_lose');
   }
 }
 
@@ -512,6 +525,7 @@ document.addEventListener('pointermove', e => {
     document.body.appendChild(f); drag.float = f;
     drag.el.classList.add('lifted');                                      // asıl taş yerinde görünmesin
     document.documentElement.classList.add('dragging');
+    if (typeof Sound !== 'undefined') Sound.playClick();                  // tutunca tık
   }
   const vx = e.clientX - (drag.lx ?? e.clientX); drag.lx = e.clientX;       // yatay hıza göre hafif eğilme (yumuşatılmış)
   drag.rot = (drag.rot || 0) * 0.8 + Math.max(-10, Math.min(10, vx * 0.7)) * 0.2;
@@ -543,7 +557,7 @@ function endDrag(e, cancel) {
     const t = me.find(x => x.id === d.id); if (!t) return render();
     const before = new Map([...document.querySelectorAll('#rack .t[data-id]')].map(el => [+el.dataset.id, el.getBoundingClientRect()]));
     sel = null; setUndo(null); handMade = true; place(t, d.at.r, d.at.x); refresh();
-    flip(rackEl(t.id), fr, { dur: 260 });
+    flip(rackEl(t.id), fr, { dur: 260 }); land(rackEl(t.id), 240);
     flipMany(me.filter(o => o !== t).map(o => ({ el: rackEl(o.id), from: before.get(o.id) })), 240);   // itilen komşular da kaysın
     if (typeof Sound !== 'undefined') Sound.playClick();
   } else if (mine && S.phase === 'draw' && d.k === 'deck') humanDrawDeck(d.at, fr);
@@ -609,7 +623,7 @@ document.addEventListener('click', e => {
   }
 });
 // ---- oyun adı: tıklayınca düzenlenir ----
-function showTitle() { $('level-chip').textContent = LEVEL_NAMES[S.level] || ''; $('title').textContent = cur.name; $('title').hidden = false; $('title-input').hidden = true; }
+function showTitle() { $('level-chip').textContent = levelName(S.level); $('title').textContent = cur.name; $('title').hidden = false; $('title-input').hidden = true; }
 $('title').onclick = () => {
   const inp = $('title-input'); inp.value = cur.name;
   $('title').hidden = true; inp.hidden = false; inp.focus(); inp.select();
@@ -621,6 +635,24 @@ $('again').onclick = () => newGame();
 // Geri Al yalnızca oyuncu taşları kendi eliyle dizdiyse anlamlı: o düzen kaybolmasın.
 // Art arda Seri → Çift Diz'de elle yapılmış ilk düzen saklı kalır.
 let handMade = false;
+// İlk açılış: daha önce dil seçilmediyse sor. Tarayıcı dili önceden seçili; üstüne gelinen dilde başlık önizlenir.
+async function askLanguage() {
+  let saved = null; try { saved = localStorage.getItem('okey.lang'); } catch (e) {}
+  const st = await Store.get('settings');
+  if (saved || (st.settings && st.settings.lang)) return;
+  const box = $('lang-first'), title = $('lang-first-title'), btns = box.querySelectorAll('[data-lang]');
+  btns.forEach(b => {
+    b.classList.toggle('sel', b.dataset.lang === I18N.lang());
+    b.onmouseenter = b.onfocus = () => { title.textContent = I18N.tIn(b.dataset.lang, 'choose_lang'); };
+  });
+  box.hidden = false;
+  return new Promise(res => btns.forEach(b => b.onclick = () => {
+    box.hidden = true;
+    if (window.Settings) Settings.setLang(b.dataset.lang); else I18N.set(b.dataset.lang);
+    I18N.set(b.dataset.lang);                                              // seçim kaydedilsin (aynı dil olsa bile)
+    res();
+  }));
+}
 function smoothArrange(mode) {
   if (!S || S.over) return;
   try {
@@ -629,7 +661,7 @@ function smoothArrange(mode) {
     animateRack(() => arrangeRack(mode));
   } catch (err) {                                                         // bir şey ters giderse sessizce yutma: ekrana yaz
     console.error(err);
-    flash(`Dizme hatası: ${err && err.message}`);
+    flash(I18N.t('arr_err', { msg: err && err.message }));
   }
 }
 document.querySelectorAll('[data-arrange]').forEach(b => b.onclick = () => smoothArrange(b.dataset.arrange));
@@ -637,7 +669,8 @@ if ($('undo-arr')) $('undo-arr').onclick = undoArrange;
 document.addEventListener('keydown', e => {                              // Ctrl/Cmd+Z: son dizmeyi geri al
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && document.activeElement !== $('title-input')) { e.preventDefault(); undoArrange(); }
 });
-window.Game = { newGame, openSave, stop, current: () => cur, LEVEL_NAMES };                 // ayarlar paneli (settings.js) için
+window.Game = { newGame, openSave, stop, current: () => cur, levelName };
+document.addEventListener('langchange', () => { if (S && cur) { render(); showTitle(); } updateSoundIcons(); });                 // ayarlar paneli (settings.js) için
 function updateSoundIcons() {
   if (typeof Sound === 'undefined') return;
   const muted = Sound.isMuted();
@@ -650,14 +683,14 @@ function updateSoundIcons() {
     off.hidden = !muted;
     off.style.display = muted ? 'block' : 'none';
   }
-  if ($('sound-btn')) $('sound-btn').title = muted ? 'Sesi Aç' : 'Sesi Kapat';
+  if ($('sound-btn')) $('sound-btn').title = I18N.t(muted ? 'sound_on' : 'sound_off');
 }
 if ($('music-btn')) $('music-btn').onclick = () => {                      // müziği değiştir: her basışta yeni parça sentezlenir
   if (typeof Sound === 'undefined') return;
   // yarı yarıya: 7 hazır parçadan (çalanın dışında) rastgele biri ya da sıfırdan sentezlenen yeni bir parça
   const cur = Music.current(), others = [0, 1, 2, 3, 4, 5, 6].filter(i => i !== cur);
   if (Math.random() < 0.5) Sound.setTrack(others[Math.floor(Math.random() * others.length)]); else Sound.surprise();
-  flash(`♪ ${Music.info().name}${Sound.isMuted() ? ' (ses kapalı)' : ''}`);
+  flash(`♪ ${Music.info().name}${Sound.isMuted() ? ' ' + I18N.t('muted') : ''}`);
 };
 if ($('sound-btn')) {
   $('sound-btn').onclick = () => {
@@ -699,6 +732,7 @@ if ($('window-btn')) {
     const id = await gameWindow().catch(() => null);
     if (id != null) { chrome.windows.update(id, { focused: true }); window.close(); return; }
   }
+  await askLanguage();                                                    // ilk açılışta dil sorulur
   await Store.migrate(Okey.validState);
   const id = await Store.currentId(), sv = id && await Store.load(id);
   if (sv && Okey.validState(sv.state)) openSave(sv); else newGame(false);
