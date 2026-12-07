@@ -634,7 +634,7 @@ document.addEventListener('pointermove', e => {
     drag.live = true;
     const f = drag.el.cloneNode(true);
     f.removeAttribute('id'); f.classList.remove('sel', 'glow', 'land', 'fly'); f.classList.add('floating');   // kopya eski animasyonları taşımasın
-    f.style.setProperty('--tw', '34px'); f.style.setProperty('--th', '47px'); f.style.setProperty('--r', '2.5px');
+    f.style.setProperty('--tw', '34px'); f.style.setProperty('--th', '47px'); f.style.setProperty('--r', '5px');
     if (drag.k !== 'rack') { const k = 34 * zoom / drag.w; drag.gx *= k; drag.gy *= k; }   // masadaki taş ıstaka boyuna küçülür
     document.body.appendChild(f); drag.float = f;
     drag.el.classList.add('lifted');                                      // asıl taş yerinde görünmesin
