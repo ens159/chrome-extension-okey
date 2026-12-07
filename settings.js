@@ -1,7 +1,7 @@
 // Ayarlar paneli: tema, grafik kalitesi, yeni oyun, kayıtlı oyunları yükle / sil.
 (() => {
 const $ = id => document.getElementById(id);
-const DEF = { theme: 'classic', gfx: 'good' };
+const DEF = { theme: 'classic', gfx: 'good', rack: '3d' };   // rack: '3d' perspektifli, 'flat' eski düz ıstaka
 let settings = { ...DEF };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('okey.settings'))); } catch (e) {}   // ilk boyamada titreme olmasın
 apply();
@@ -11,6 +11,8 @@ function apply() {
   if (settings.theme === 'retro') settings.theme = 'oak';                 // Retro kaldırıldı, yerine Meşe denemesi
   document.documentElement.dataset.theme = settings.theme;
   document.documentElement.dataset.gfx = settings.gfx;
+  document.documentElement.dataset.rack = settings.rack;
+  if ($('rack-btn')) $('rack-btn').title = settings.rack === 'flat' ? 'Istakayı 3D yap' : 'Eski düz ıstakaya dön';
   if (typeof Music !== 'undefined') Music.setQuality(settings.gfx);         // grafik ayarı müziğin yükünü de belirler
   document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('sel', settings[b.parentElement.dataset.key] === b.dataset.v));
 }
@@ -51,6 +53,7 @@ function open() { renderSaves(); $('settings').hidden = false; requestAnimationF
 function close() { $('settings').classList.remove('open'); setTimeout(() => { if (!$('settings').classList.contains('open')) $('settings').hidden = true; }, 220); }
 
 $('gear').onclick = open;
+if ($('rack-btn')) $('rack-btn').onclick = () => setOpt('rack', settings.rack === 'flat' ? '3d' : 'flat');
 $('close-settings').onclick = close;
 $('settings').addEventListener('click', e => { if (e.target.id === 'settings') close(); });   // panel dışına tıkla
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('settings').hidden) close(); });
