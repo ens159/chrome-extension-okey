@@ -197,6 +197,60 @@ const Sound = (() => {
     });
   }
   // 5. LP sayacı: hızla tırmanan minik tıklar
+  // Seri/Çift Diz: taşlar ıstakaya dalga gibi yerleşirken art arda yumuşak, hafifçe yükselen tıkırtılar;
+  // sonunda taşların yerine oturduğunu duyuran iki tok vuruş. Görüntüdeki dalgayla aynı tempoda.
+  function playArrange(n = 14) {
+    const ac = getCtx();
+    if (!ac || isMuted) return;
+    const now = ac.currentTime + 0.05, k = Math.min(15, Math.max(4, n));
+    const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 380; hp.connect(sfxGain);
+    for (let i = 0; i < k; i++) {
+      const t = now + i * 0.03 + Math.random() * 0.006, f = (1250 + i * 22) * (0.95 + Math.random() * 0.1);
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.45, t + 0.018);
+      g.gain.setValueAtTime(0.028 + 0.014 * Math.sin((i / k) * Math.PI), t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.024);
+      o.connect(g); g.connect(hp); o.start(t); o.stop(t + 0.03);
+    }
+    const end = now + k * 0.03 + 0.05;                                    // oturma: iki alçak, yumuşak tok
+    [0, 0.05].forEach((d, j) => {
+      const t = end + d, o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(j ? 560 : 660, t); o.frequency.exponentialRampToValueAtTime(300, t + 0.05);
+      g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.07);
+      o.connect(g); g.connect(hp); o.start(t); o.stop(t + 0.08);
+    });
+  }
+  // Yeni lige geçiş: bas gümbürtü + hızla yükselen arpej + tam akor + parıltılı tını (fanfardan büyük)
+  function playLeagueUp() {
+    const ac = getCtx();
+    if (!ac || isMuted) return;
+    const now = ac.currentTime + 0.05;
+    const boom = ac.createOscillator(), bg = ac.createGain();                 // gümbürtü
+    boom.type = 'sine'; boom.frequency.setValueAtTime(140, now); boom.frequency.exponentialRampToValueAtTime(38, now + 0.5);
+    bg.gain.setValueAtTime(0.5, now); bg.gain.exponentialRampToValueAtTime(0.0005, now + 0.7);
+    boom.connect(bg); bg.connect(sfxGain); boom.start(now); boom.stop(now + 0.75);
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568];             // C majör arpej, yükselen
+    notes.forEach((f, i) => {
+      const t = now + 0.12 + i * 0.07, o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.13, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.35);
+      o.connect(g); g.connect(sfxGain); o.start(t); o.stop(t + 0.4);
+    });
+    const ct = now + 0.12 + notes.length * 0.07;                              // tam akor (geniş, parlak)
+    [261.63, 329.63, 392, 523.25, 659.25].forEach(f => {
+      [-7, 7].forEach(dt => {
+        const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(f, ct); o.detune.value = dt; lp.type = 'lowpass'; lp.frequency.value = 2600;
+        g.gain.setValueAtTime(0.0001, ct); g.gain.linearRampToValueAtTime(0.045, ct + 0.04); g.gain.exponentialRampToValueAtTime(0.0005, ct + 1.6);
+        o.connect(lp); lp.connect(g); g.connect(sfxGain); o.start(ct); o.stop(ct + 1.7);
+      });
+    });
+    for (let i = 0; i < 10; i++) {                                            // parıltı: tiz, rastgele tıngırtılar
+      const t = ct + 0.05 + i * 0.06 + Math.random() * 0.04, o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(2200 + Math.random() * 1800, t);
+      g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.18);
+      o.connect(g); g.connect(sfxGain); o.start(t); o.stop(t + 0.2);
+    }
+  }
   function playTally() {
     const ac = getCtx();
     if (!ac || isMuted) return;
@@ -295,6 +349,8 @@ const Sound = (() => {
     playDraw,
     playFanfare,
     playTally,
+    playLeagueUp,
+    playArrange,
     playDemote,
     playSlam,
     playOkey,

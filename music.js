@@ -3,7 +3,7 @@
 const Music = (() => {
   let ac = null, out = null, bus = null, sends = null, noise = null;
   let playing = false, timer = null, step = 0, bar = 0, nextT = 0, track = 0;
-  let mel = null, arpI = 0, quality = 'good', verb = null, vol = 0.7;     // vol: kullanıcının müzik ses düzeyi (0..1)               // quality: low | good | high (grafik ayarı)
+  let mel = null, arpI = 0, quality = 'good', verb = null, vol = 0.7, hype = false;   // hype: okey kazandırabilirken heyecanlı bölüm     // vol: kullanıcının müzik ses düzeyi (0..1)               // quality: low | good | high (grafik ayarı)
   const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
   const chance = p => Math.random() < p;
   const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -218,10 +218,26 @@ const Music = (() => {
       if (v) drum(k, t + (Math.random() - 0.5) * 0.006, v * (0.85 + Math.random() * 0.2));
     }
     if (T.crackle && !lite && chance(T.crackle)) crackle(t + Math.random() * beat / per);
+    // heyecanlı bölüm: her vuruşta davul, 2. ve 4. vuruşta trampet, sık hi-hat, yükselen arpej ve oktav basla gerilim
+    if (hype) {
+      const half = Math.max(1, per / 2);
+      if (s % per === 0) drum('kick', t, 0.9);
+      if (s === per || s === per * 3) drum('snare', t, 0.75);
+      if (s % half === 0 && s % per !== 0) drum('hat', t, 0.55);
+      if (!lite && s % half === 0) { const up = [...C.n.map(m => m + 12), ...C.n.map(m => m + 24)]; voice('pluck', up[(arpI++) % up.length], t, beat * 0.3, 0.05); }
+      if (s % per === 0) voice('bass', C.b + (s / per % 2 ? 12 : 0), t, beat * 0.45, 0.12);
+      if (s === 0 && bar % 2 === 1 && !lite) { const r = noiseSrc(t, beat * 4), f = filt('bandpass', 800), g = amp(0); s0(r, f, g, t, beat * 4); }
+    }
+  }
+  // yükselen gürültü (riser): bant geçiren süzgeç yukarı tarar, ses yavaşça artar
+  function s0(src, f, g, t, dur) {
+    f.Q.value = 6; f.frequency.setValueAtTime(600, t); f.frequency.exponentialRampToValueAtTime(5000, t + dur);
+    src.connect(f).connect(g); route(g, 'mid');
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + dur * 0.95); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   }
   function tick() {
     if (!playing) return;
-    const T = TRACKS[track], unit = 60 / T.bpm * 4 / T.div;
+    const T = TRACKS[track], unit = 60 / T.bpm * 4 / T.div * (hype ? 0.86 : 1);   // heyecanlı bölümde tempo biraz artar
     while (nextT < ac.currentTime + 0.15) {
       schedule(nextT);
       nextT += unit * (step % 2 === 0 ? 1 + T.swing : 1 - T.swing);
@@ -290,6 +306,7 @@ const Music = (() => {
   return {
     start, stop, setTrack, surprise,
     setQuality: q => { const was = quality; quality = q === 'low' || q === 'high' ? q : 'good'; if (ac && was !== quality && quality !== 'low') setIR(); },
+    setHype: on => { hype = !!on; },
     current: () => track,
     info: () => ({ name: TRACKS[track].name, mood: TRACKS[track].mood }),
     isPlaying: () => playing,

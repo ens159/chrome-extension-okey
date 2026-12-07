@@ -114,7 +114,8 @@ function faceSVG(c, seat) {
   const blush = `<g class="${c.blush ? 'cheeks' : 'fx-blush'}"><ellipse cx="15.6" cy="31.6" rx="2.6" ry="1.7" fill="#ef6f62" opacity=".5"/><ellipse cx="32.4" cy="31.6" rx="2.6" ry="1.7" fill="#ef6f62" opacity=".5"/></g>`;
   return `<svg viewBox="0 0 48 48">${defs}<g clip-path="url(#fc${seat})">` +
     `<circle cx="24" cy="24" r="24" fill="url(#bg${id})"/><g class="head">${back}${body}${ears}${faceEl}${jaw}<ellipse class="fx-mad" cx="24" cy="23" rx="11" ry="9" fill="#e0242b"/>` +
-    `${front}${blush}${facial}${brows}<g class="eyes">${eyes}</g>${specs}${nose}${mouths}${mus}${extra}</g></g></svg>`;
+    `${front}${blush}${facial}${brows}<g class="eyes">${eyes}</g>${specs}${nose}${mouths}${mus}${extra}` +
+    `<g class="fx-cool"><path d="M13.6 24.6 Q24 22.6 34.4 24.6" fill="none" stroke="#111" stroke-width="1.4"/><path d="M14 24.4 h9 l-.6 4.4 q-4 2 -7.8 0 Z M25 24.4 h9 l-.6 4.4 q-4 2 -7.8 0 Z" fill="#15181c" stroke="#111" stroke-width=".8"/><path d="M15.6 25.4 l2.4 0 M26.6 25.4 l2.4 0" stroke="#fff" stroke-width=".9" opacity=".55"/></g></g></g></svg>`;
 }
 const SEATS = [null, 'right', 'top', 'left'];
 // Masadaki 3 karakteri rastgele seç (Fisher–Yates, Math.random)
@@ -192,11 +193,68 @@ function gaze() {                                                         // her
   if (!S || gfx() === 'low') return;
   const q = S.over ? Math.max(0, S.winner) : S.turn;
   for (let p = 1; p < 4; p++) {
+    if (follow[p] > Date.now()) continue;                                  // şu an fareyi izliyor
     if (q === p) { look(p, (Math.random() - 0.5) * 1.4, 1.1); continue; }
     let x = DIR[q][0] - DIR[p][0], y = DIR[q][1] - DIR[p][1];
     const l = Math.hypot(x, y) || 1; look(p, x / l * 1.4, y / l * 1.1);
   }
 }
+// ---- arada bir gözler fareyi takip eder: rastgele bir karakter 2.5–4.5 sn imleci izler ----
+let mouse = null, mouseRaf = 0;
+const follow = [0, 0, 0, 0];                                              // karakterin fareyi izlemeyi bırakacağı zaman
+function lookAt(p) {
+  const av = avatarOf(p); if (!av || !mouse) return;
+  const r = av.getBoundingClientRect(), dx = mouse.x - (r.left + r.width / 2), dy = mouse.y - (r.top + r.height / 2);
+  const l = Math.hypot(dx, dy) || 1, k = Math.min(1, l / 120);           // imleç yakındaysa gözler az kayar
+  look(p, dx / l * 1.4 * k, dy / l * 1.1 * k);
+}
+document.addEventListener('pointermove', e => {
+  mouse = { x: e.clientX, y: e.clientY };
+  if (mouseRaf) return;
+  mouseRaf = requestAnimationFrame(() => { mouseRaf = 0; const now = Date.now(); for (let p = 1; p < 4; p++) if (follow[p] > now) lookAt(p); });
+}, { passive: true });
+setInterval(() => {
+  if (!S || document.hidden || gfx() === 'low' || !mouse || Math.random() > 0.35) return;
+  const p = 1 + Math.floor(Math.random() * 3), ms = 2500 + Math.random() * 2000;
+  follow[p] = Date.now() + ms; lookAt(p);
+  setTimeout(() => { if (follow[p] <= Date.now()) gaze(); }, ms + 50);
+}, 4000);
+// ---- karaktere tıkla: 10 ifadeden biri (aynısı art arda gelmez) ----
+// mood: yüz ifadesi (mevcut ruh hali sistemi) · fx: başın üstünden yükselen semboller · look: bakış yönü
+const EMO = {
+  laugh:     { mood: 'happy', ms: 1700 },
+  wink:      { mood: 'wink', ms: 1400 },
+  love:      { mood: 'happy', ms: 2000, fx: [['♥', '#ff4f6e'], ['♥', '#ff6f8a'], ['♥', '#ff4f6e']] },
+  angry:     { mood: 'mad', ms: 1900, fx: [['', 'steam'], ['', 'steam']] },
+  sleepy:    { mood: 'bored', ms: 2400, fx: [['Z', '#9fd3ff'], ['z', '#9fd3ff'], ['z', '#9fd3ff']] },
+  surprised: { ms: 1500, fx: [['!', '#ff6a3c']] },
+  dizzy:     { mood: 'sad', ms: 1700, fx: [['★', '#ffcf3d'], ['★', '#ffe27a'], ['★', '#ffcf3d']] },
+  cool:      { mood: 'happy', ms: 2200 },
+  think:     { ms: 2000, fx: [['?', '#ffd166']], look: [-1.3, -1.1] },
+  whistle:   { ms: 2000, fx: [['♪', '#7fe0a0'], ['♫', '#7fe0a0']] },
+};
+const EMOTES = Object.keys(EMO), lastEmo = [];
+function emote(p) {
+  const av = avatarOf(p), seat = $(SEATS[p]); if (!av || !seat) return;
+  let k; do { k = EMOTES[Math.floor(Math.random() * EMOTES.length)]; } while (k === lastEmo[p]);
+  lastEmo[p] = k; const e = EMO[k];
+  av.classList.remove(...EMOTES.map(x => 'emo-' + x)); void av.offsetWidth; av.classList.add('emo-' + k);
+  clearTimeout(av._emo); av._emo = setTimeout(() => { av.classList.remove('emo-' + k); gaze(); }, e.ms);
+  if (e.mood) setMood(p, e.mood, e.ms);
+  if (e.look) { follow[p] = 0; look(p, ...e.look); }
+  if (e.fx && gfx() !== 'low') e.fx.forEach(([txt, c], i) => {
+    const f = document.createElement('span');
+    f.className = 'emo-fx' + (c === 'steam' ? ' steam' : ''); f.textContent = txt;
+    if (c !== 'steam') f.style.color = c;
+    f.style.setProperty('--i', i); f.style.setProperty('--dx', `${(i - (e.fx.length - 1) / 2) * 14}px`);
+    seat.appendChild(f); setTimeout(() => f.remove(), 1800 + i * 150);
+  });
+  if (typeof Sound !== 'undefined') Sound.playClick();
+}
+document.addEventListener('click', e => {
+  const av = e.target.closest('.seat .avatar'); if (!av || !S) return;
+  const p = SEATS.indexOf(av.closest('.seat').id); if (p > 0) emote(p);
+});
 setInterval(() => {                                                       // kaçamak bakış
   if (!S || document.hidden || gfx() === 'low') return;                   // kaçamak bakış: Çok iyi'de sık, İyi'de seyrek, Düşük'te yok
   if (Math.random() > (gfx() === 'high' ? 0.3 : 0.15)) return;
@@ -226,7 +284,7 @@ function say(p, mood, chance = 1) {
 // Süre, sıranın sana geçtiği andan ya da son hareketinden (tıklama, sürükleme, tuş) sayılır;
 // taş dizerken kimse söylenmez. 6 sn: biri sıkılır · 12 sn: biri sitem eder · 20 sn: herkes kızar · sonra 15 sn'de bir söylenirler.
 let turnAt = 0, lastAct = 0, nagStep = 0;
-const busy = () => (tut && tut.hold) || ['level-pick', 'settings', 'lang-first', 'stats'].some(id => { const e = document.getElementById(id); return e && !e.hidden; });
+const busy = () => turning || (tut && tut.hold) || ['level-pick', 'settings', 'lang-first', 'stats'].some(id => { const e = document.getElementById(id); return e && !e.hidden; });
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { lastAct = Date.now(); }, true));
 function nagReset() { turnAt = lastAct = Date.now(); nagStep = 0; }
 setInterval(() => {
@@ -332,17 +390,126 @@ function deal(level, bots, match) {
   resetMoods(); setUndo(null); handMade = false; sel = null; shownResult = '';
   layout();
 }
-async function newGame(cancelable = true, preset = null) {
+// ---- yeni maça geçiş: sağdan kağıt gibi bir sayfa gelir (başlık + rastgele komik bir cümle), arkada el dağıtılır;
+// sonra sağdan çuha renginde ikinci bir sayfa gelip onu örter ve sola kayarak oyun ekranını açar. Bu sırada botlar bekler.
+let turning = false;
+let lastLay = '';                                                        // geçişte bir önceki dizilim (tekrar etmesin)
+function pageTurn(kind, info = {}) {
+  turning = true;
+  const el = document.createElement('div');
+  const pickOf = a => a[Math.floor(Math.random() * a.length)];
+  const look = pickOf(['easy', 'normal', 'hard']);
+  const LAYS = ['short', 'classic', 'long', 'mirror', 'top', 'side'];
+  let lay; do lay = pickOf(LAYS); while (lay === lastLay); lastLay = lay;   // her geçişte farklı dizilim   // 3 atmosfer × 3 düzen = 9 rastgele görünüm
+  el.className = `page-turn lv-${look} ln-${lay}`;
+  // köşelere dağılmış eğik taşlar (süs) ve altta sırayla zıplayan "karılan" taşlar
+  // düzenler: sade (3 taş), ortalı (6 taş), iki sütunlu ve kenarları çevreleyen taşlar (10)
+  const TILES = {
+    short: [[10, 12, -14, 3, 7], [82, 74, 12, 1, 12], [14, 78, 16, 0, 4]],
+    classic: [[8, 10, -14, 3, 7], [84, 8, 11, 1, 12], [5, 72, 9, 0, 4], [88, 70, -9, 2, 9], [16, 86, 18, 1, 1], [76, 88, -20, 3, 13]],
+    long: [[4, 8, -14, 3, 7], [22, 4, 8, 1, 3], [44, 6, -6, 2, 10], [70, 5, 12, 0, 6], [90, 10, -10, 1, 12], [3, 80, 10, 0, 4], [24, 88, -12, 2, 9], [50, 90, 6, 3, 1], [74, 87, -16, 1, 13], [92, 76, 14, 3, 5]],
+  };
+  const deco = (TILES[lay] || TILES[{ mirror: 'long', top: 'classic', side: 'short' }[lay]]).filter(([x, y]) => !(x < 34 && y < 26))   // sol üst köşe etiketlere ayrıldı
+    .map(([x, y, r, c, n]) => `<span class="pt-tile" style="left:${x}%;top:${y}%;--r:${r}deg;color:var(--c${c})">${n}<i></i></span>`).join('');
+  const q = Math.floor(Math.random() * 6);                                // cümle (0: çay cümlesi)
+  const shuffle = [3, 0, 1, 2].map((c, i) => `<span class="pt-tile mini" style="--i:${i};color:var(--c${c})">${[5, 9, 2, 11][i]}<i></i></span>`).join('');
+  const TEA = `<svg class="pt-tea" viewBox="-40 -46 80 80" aria-hidden="true"><ellipse cx="0" cy="26" rx="30" ry="7" fill="#c4302b" stroke="#3a1a10" stroke-width="2.4"/>` +
+    `<path d="M-15 -18 H15 C15 -8 7 -5 7 2 C7 9 15 12 15 21 H-15 C-15 12 -7 9 -7 2 C-7 -5 -15 -8 -15 -18 Z" fill="rgba(255,255,255,.35)" stroke="#3a1a10" stroke-width="2.4" stroke-linejoin="round"/>` +
+    `<path d="M-13 -10 H13 C12 -5 6 -3 6 2 C6 8 13 11 13 19 H-13 C-13 11 -6 8 -6 2 C-6 -3 -12 -5 -13 -10 Z" fill="#c9501c"/><ellipse class="pt-swirl" cx="0" cy="-10" rx="12" ry="2.6" fill="none" stroke="#f3a46a" stroke-width="1.6" stroke-dasharray="6 5"/>` +
+    `<g class="pt-spoon"><path d="M0 -10 L4 -40" stroke="#c9ced6" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="4.4" cy="-42" rx="2.6" ry="1.6" fill="#c9ced6"/></g>` +
+    `<path class="pt-steam s1" d="M-6 -22 c-4 -4 2 -8 -2 -12" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linecap="round"/><path class="pt-steam s2" d="M6 -22 c-4 -4 2 -8 -2 -12" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linecap="round"/>` +
+    `<path class="pt-ting" transform="translate(14 -16)" d="M0 -6 L1.6 -1.6 L6 0 L1.6 1.6 L0 6 L-1.6 1.6 L-6 0 L-1.6 -1.6 Z" fill="#fff6b0" stroke="#e0a520" stroke-width="1"/><path class="pt-puff" d="M-10 -24 c-6 -6 4 -12 -2 -18 M0 -24 c-6 -6 4 -12 -2 -18 M10 -24 c-6 -6 4 -12 -2 -18" fill="none" stroke="#c9d2dc" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+  // tespih: bir el tutar, baş parmak her seferinde bir taneyi iter; taneler elin altından tek tek geçer
+  // tespih: taneler damla biçimli ip üzerinde yürür; her 0,5 sn'de bir tane işaret parmağının üstünden aşar
+  const NB = 16, PULL = 0.5, DUR = NB * PULL, LOOP = 'M-1 -17 C20 -14 22 28 0 34 C-22 28 -20 -14 -1 -17 Z';
+  const kt = [], kp = []; for (let k = 0; k < NB; k++) { kt.push((k / NB).toFixed(4), ((k + 0.35) / NB).toFixed(4)); kp.push((k / NB).toFixed(4), ((k + 1) / NB).toFixed(4)); } kt.push('1'); kp.push('1');
+  let beads = ''; for (let i = 0; i < NB; i++) beads += `<circle r="4.3" fill="url(#ptb)" stroke="#3a1205" stroke-width="1"><animateMotion dur="${DUR}s" begin="${(-i * PULL).toFixed(2)}s" repeatCount="indefinite" path="${LOOP}" calcMode="linear" keyTimes="${kt.join(';')}" keyPoints="${kp.join(';')}"/></circle>`;
+  const HK = 'stroke="#2a1a12" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"';
+  // el sağdan uzanır; tespih işaret parmağının ucundan sarkar, baş parmak üstten taneleri tek tek çeker
+  const sk = 'stroke="#2a1a12" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
+  const TESPIH = `<svg class="pt-tespih" viewBox="-34 -40 96 100" aria-hidden="true"><defs><radialGradient id="ptb" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#f08a6a"/><stop offset=".55" stop-color="#9c2a22"/><stop offset="1" stop-color="#5a130f"/></radialGradient></defs>` +
+    `<path d="${LOOP}" fill="none" stroke="#3a1205" stroke-width="1"/><g class="pt-imame"><path d="M0 34 v4" stroke="#3a1205" stroke-width="1.4"/><rect x="-3.6" y="37" width="7.2" height="10" rx="3" fill="url(#ptb)" stroke="#3a1205" stroke-width="1"/><path d="M-2 47 l-3 9 M0 47 v10 M2 47 l3 9" stroke="#c9952f" stroke-width="1.6" stroke-linecap="round"/></g>` +
+    // kol ve manşet
+    `<path d="M34 -26 L62 -30 L62 2 L34 -2 Z" fill="#3f6fa8" ${sk}/><path d="M30 -26 L37 -27 L37 -1 L30 -2 Z" fill="#f4f1ea" ${sk}/>` +
+    // avuç ve kıvrık parmaklar (aşağıda), uzanan işaret parmağı (tespih ucunda)
+    `<path d="M10 -24 C20 -28 30 -26 31 -14 C32 -4 24 2 14 0 C8 -1 6 -6 8 -12 Z" fill="#f2c39b" ${sk}/>` +
+    [8, 14, 20].map((x, i) => `<rect x="${x}" y="${-6 + i}" width="7" height="10" rx="3.5" fill="#eab48a" ${sk}/>`).join('') +
+    `<rect x="-7" y="-15" width="24" height="8" rx="4" fill="#f2c39b" ${sk}/><path d="M-4 -9.5 h4" stroke="#d99f74" stroke-width="1.2" stroke-linecap="round"/>` +
+    `<g class="pt-beads">${beads}</g><path class="pt-glint" transform="translate(-16 4)" d="M0 -6 L1.6 -1.6 L6 0 L1.6 1.6 L0 6 L-1.6 1.6 L-6 0 L-1.6 -1.6 Z" fill="#fff" opacity="0"/>` +
+    `<g class="pt-thumb"><path d="M14 -22 C8 -28 0 -26 -3 -22 C-5 -19 -2 -16 2 -17 C6 -18 10 -18 14 -15 Z" fill="#f6cfaa" ${sk}/><ellipse cx="-1.2" cy="-21.4" rx="2.4" ry="2" fill="#fde6d2" stroke="#c98d63" stroke-width="1"/></g></svg>`;
+  // gaz lambası (fırtına feneri): menteşeli kubbe kapak kapanır, alev kısılır ve ışık söner; kapak açılınca yeniden parlar
+  const LAMP = `<svg class="pt-lamp" viewBox="-42 -70 84 110" aria-hidden="true"><defs><radialGradient id="ptl"><stop offset="0" stop-color="#ffd86a" stop-opacity=".75"/><stop offset="1" stop-color="#ffb52a" stop-opacity="0"/></radialGradient>` +
+    `<linearGradient id="ptr" x1="0" x2="1"><stop offset="0" stop-color="#8f1f1a"/><stop offset=".45" stop-color="#d9423a"/><stop offset="1" stop-color="#8f1f1a"/></linearGradient></defs>` +
+    `<circle class="pt-glow" cy="-12" r="38" fill="url(#ptl)"/>` +
+    // tel sap
+    `<path d="M-15 -44 C-15 -66 15 -66 15 -44" stroke="#2a1a12" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M-15 -44 C-15 -66 15 -66 15 -44" stroke="#9aa4b0" stroke-width="1.8" fill="none" stroke-linecap="round"/>` +
+    // yan borular
+    `<rect x="-23" y="-42" width="5" height="64" rx="2" fill="url(#ptr)" ${sk}/><rect x="18" y="-42" width="5" height="64" rx="2" fill="url(#ptr)" ${sk}/>` +
+    // cam fanus, içinde alev, tel kafes
+    `<g class="pt-lflame"><path d="M0 8 C-5 3 -4 -6 0 -14 C4 -6 5 3 0 8 Z" fill="#ff9a1f"/><path d="M0 6 C-2.4 3 -2 -1 0 -6 C2 -1 2.4 3 0 6 Z" fill="#fff1a8"/></g>` +
+    `<path d="M-11 -36 C-19 -24 -19 4 -11 14 H11 C19 4 19 -24 11 -36 Z" fill="rgba(255,255,255,.2)" ${sk}/><path d="M-9 -26 C-12 -18 -12 -6 -10 2" stroke="#fff" stroke-width="1.8" fill="none" opacity=".7" stroke-linecap="round"/>` +
+    `<path d="M-16 -22 H16 M-17 -6 H17 M-14 8 H14 M0 -36 V14" stroke="#4a3a2e" stroke-width="1.4" opacity=".8"/>` +
+    // fitil düğmesi ve hazne
+    `<rect x="-13" y="14" width="26" height="7" rx="2" fill="#7a5a2a" ${sk}/><circle cx="16" cy="18" r="3.2" fill="#c9952f" ${sk} stroke-width="1.6"/>` +
+    `<path d="M-26 21 H26 C28 31 23 36 0 36 C-23 36 -28 31 -26 21 Z" fill="url(#ptr)" ${sk}/><path d="M-20 25 H18" stroke="#ff8a7a" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>` +
+    // menteşeli kubbe kapak (sol kenardan açılır)
+    `<g class="pt-lid"><rect x="-19" y="-44" width="38" height="5" rx="2" fill="#8f1f1a" ${sk}/><path d="M-15 -44 C-15 -54 15 -54 15 -44 Z" fill="url(#ptr)" ${sk}/>` +
+    [-7, 0, 7].map(x => `<circle cx="${x}" cy="-47" r="1.3" fill="#2a1a12"/>`).join('') + `<circle cy="-53" r="2.6" fill="#c9952f" ${sk} stroke-width="1.4"/></g></svg>`;
+  // cezve ocakta kaynar: köpük kabarır, ağzından taşıp kenardan süzülür, kabarcıklar patlar, cezve tıkırdar, buhar çıkar
+  const CEZVE = `<svg class="pt-cezve" viewBox="-44 -46 88 84" aria-hidden="true">` +
+    `<rect x="-20" y="22" width="40" height="6" rx="2" fill="#3a3f47" ${sk}/>` +
+    [-8, 0, 8].map((x, i) => `<path class="pt-bflame" style="animation-delay:${i * 0.12}s" d="M${x} 21 C${x - 3} 18 ${x - 2} 15 ${x} 12 C${x + 2} 15 ${x + 3} 18 ${x} 21 Z" fill="#4aa8ff"/>`).join('') +
+    `<g class="pt-cpot">` +
+    `<path d="M-13 -14 H13 L11 -2 C10 6 8 10 0 10 C-8 10 -10 6 -11 -2 Z" fill="#d98a3a" ${sk}/><path d="M-8 -10 V2" stroke="#ffd29a" stroke-width="1.8" stroke-linecap="round"/>` +
+    `<path d="M12 -10 L34 -22" stroke="#2a1a12" stroke-width="5" stroke-linecap="round"/><path d="M12 -10 L34 -22" stroke="#5a3a20" stroke-width="2.6" stroke-linecap="round"/>` +
+    `<path class="pt-spill" d="M-12.5 -15 C-15 -11 -14 -6 -14.5 -1" stroke="#c9905a" stroke-width="3.4" fill="none" stroke-linecap="round" pathLength="1"/>` +
+    `<g class="pt-foam"><path d="M-14 -14 C-15 -19 -10 -22 -6 -21 C-4 -25 4 -25 6 -21 C10 -22 15 -19 14 -14 Z" fill="#d9a774" ${sk}/>` +
+    [[-6, -18, 0], [2, -20, .5], [7, -17, 1]].map(([x, y, d]) => `<circle class="pt-bub" style="animation-delay:${d}s" cx="${x}" cy="${y}" r="1.8" fill="#f3d4a8" stroke="#8a5a32" stroke-width=".8"/>`).join('') + `</g>` +
+    `<rect x="-14" y="-15.5" width="28" height="3" rx="1.5" fill="#b86e26" ${sk} stroke-width="1.6"/></g>` +
+    [-6, 5].map((x, i) => `<path class="pt-csteam" style="animation-delay:${i * 0.8}s" d="M${x} -26 c-3 -3 2 -6 -1 -9 c-3 -3 2 -6 -1 -9" stroke="#c9d2dc" stroke-width="2" fill="none" stroke-linecap="round"/>`).join('') + `</svg>`;
+  // tavla zarları: zıplayıp yuvarlanır
+  const die = (n, cls, alt) => { const P = { 3: [[-5, -5], [0, 0], [5, 5]], 5: [[-5, -5], [5, -5], [0, 0], [-5, 5], [5, 5]], 6: [[-5, -6], [5, -6], [-5, 0], [5, 0], [-5, 6], [5, 6]] }[n];
+    return `<g class="${cls}"><rect x="-11" y="-11" width="22" height="22" rx="5" fill="#fbf3e0" ${sk}/>${P.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="${n === 6 ? '#c4302b' : '#2a1a12'}"/>`).join('')}` +
+      (alt ? `<g class="pt-alt"><rect x="-10" y="-10" width="20" height="20" rx="4.4" fill="#fbf3e0"/>${[[-5, -6], [5, -6], [-5, 0], [5, 0], [-5, 6], [5, 6]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="#c4302b"/>`).join('')}</g>` : '') + `</g>`; };
+  const DICE = `<svg class="pt-dice" viewBox="-44 -40 88 70" aria-hidden="true"><ellipse cx="0" cy="22" rx="32" ry="4" fill="rgba(0,0,0,.18)"/>` +
+    `<g transform="translate(-14 4)">${die(6, 'pt-die a')}</g><g transform="translate(15 6)">${die(5, 'pt-die b', true)}</g><text class="pt-dubs" x="0" y="-26" text-anchor="middle">${I18N.t('pt_dubs')}</text></svg>`;
+  // her kartta mutlaka bir eşya ve animasyonu: çay cümlesinde çay; diğerlerinde tespih, gaz lambası, cezve ya da zarlar
+  const scene = q === 0 ? TEA : [TESPIH, LAMP, CEZVE, DICE][Math.floor(Math.random() * 4)];
+  // karşına oturacak rakipler ve maç bilgisi
+  const foes = (info.bots || []).map((b, i) => { const c = localChar(b); return `<span class="pt-foe"><span class="pt-face">${faceSVG(c, 'pt' + i)}</span><b>${c.name}</b></span>`; }).join('');
+  const chips = [info.level && levelName(info.level), info.len && I18N.t('len_' + info.len)].filter(Boolean).map(x => `<span class="pt-chip">${x}</span>`).join('');
+  // sol üst köşe: "Yeni maç" kurdelesi ve maç ayarları taş etiketler halinde
+  el.innerHTML = `<div class="pt-page pt-a">${deco}<div class="pt-corner"><span class="pt-kicker">${I18N.t(kind === 'rematch' ? 'pt_rematch' : 'pt_new')}</span>` +
+    `${chips ? `<div class="pt-chips">${chips}</div>` : ''}</div><div class="pt-text"><p>${I18N.t('pt_q' + q)}</p>` +
+    `${foes ? `<div class="pt-foes">${foes}</div>` : ''}<div class="pt-scene">${scene}</div></div></div><div class="pt-page pt-b"></div>`;
+  document.body.appendChild(el);
+  el.getBoundingClientRect(); el.classList.add('in');                       // 1. sayfa sağdan gelir
+  const covered = new Promise(r => setTimeout(r, 520));
+  const reveal = () => {
+    setTimeout(() => { el.classList.add('fin'); const t = el.querySelector('.pt-tespih'); if (t && t.pauseAnimations) t.pauseAnimations(); }, 1300);   // sahneye özel kapanış
+    setTimeout(() => el.classList.add('b-in'), 2200);                       // okunacak ve sahne izlenecek kadar bekle, 2. sayfa sağdan gelir
+    setTimeout(() => el.classList.add('out'), 2200 + 520);                  // 2. sayfa sola kayıp oyunu açar
+    setTimeout(() => { el.remove(); turning = false; }, 2200 + 520 + 600);
+  };
+  return { covered, reveal };
+}
+async function newGame(cancelable = true, preset = null, kind = 'new') {
   const pick = preset || await askLevel(cancelable && !!cur);
   if (!pick) return false;
+  // geçiş: rehberde, düşük grafikte ve "hareketi azalt"ta yok (ilk yeni oyunda da var)
+  const bots = kind === 'rematch' && S && S.bots ? S.bots : pickBots();    // rövanş: aynı rakipler
+  const tr = !tut && gfx() !== 'low' && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    ? pageTurn(kind, { bots, level: pick.level, len: League.LENS[pick.len] ? pick.len : 'classic' }) : null;
+  if (tr) await tr.covered;
   Tutorial.abort();                                                       // rehberin ortasında yeni maç: alıştırma bırakılır
   clearTimeout(timer); cur = null; sel = null;                            // eski oyunun bekleyen bot hamlesi/kaydı araya girmesin
   const len = League.LENS[pick.len] ? pick.len : 'classic', start = League.LENS[len].start;
   const match = { len, start, scores: [start, start, start, start], hand: 1, dealer: Math.floor(Math.random() * 4), done: false, last: null, lp: null };
   const taken = (await Store.list()).map(sv => sv.name);
-  deal(pick.level, pickBots(), match);
+  deal(pick.level, bots, match);
   cur = { id: Store.newId(), name: Store.randomName(taken), created: Date.now() };
   Store.setCurrent(cur.id); showTitle(); next();
+  if (tr) tr.reveal();
   return true;
 }
 // Maç sürüyorsa sıradaki eli dağıt
@@ -529,7 +696,7 @@ function undoArrange() {
     for (const t of fresh) { t.r = -1; }                                  // dizdikten sonra gelen taşlar: eski düzende boş yere
     for (const t of fresh) placeFree(t);
   });
-  if (typeof Sound !== 'undefined') Sound.playClick();
+  if (typeof Sound !== 'undefined' && Sound.playArrange) Sound.playArrange(S.hands[0].length);   // geri dönüşte de aynı dizilme sesi
 }
 function humanDrawDeck(at, dropped) {
   if (!Tutorial.allows('draw')) return render();
@@ -604,6 +771,7 @@ function render() {
   const canDraw = mine && S.phase === 'draw', canDisc = mine && S.phase === 'discard';
   // Bitebiliyor musun? Okeyi atarak bitebiliyorsan parlayan taş okeydir ve kalp gibi atar ("beni at")
   const okWin = canDisc ? me.find(t => Okey.isOk(t, S.okey) && Okey.canWin(me.filter(x => x !== t), S.okey)) : null;
+  setHype(!!okWin && !S.over && !tut);
   const w = okWin ? me.indexOf(okWin) : canDisc ? Okey.findWin(me, S.okey) : -1, wid = w >= 0 ? me[w].id : -1;
   for (const [id, p] of [['right', 1], ['top', 2], ['left', 3]]) {
     const thinking = S.turn === p && !S.over;
@@ -650,13 +818,21 @@ function render() {
   const hint = S.over ? '' : canDraw ? I18N.t('hint_draw') : canDisc ? I18N.t(okWin ? 'hint_okey' : w >= 0 ? 'hint_win' : 'hint_disc')
     : I18N.t('hint_bot', { name: who(S.turn).name });
   hintHTML = hint ? `<span class="${mine ? 'go' : ''}">${hint}</span>` : '';
-  $('hint').innerHTML = hintHTML;
+  $('hint').innerHTML = hintHTML; $('hint').title = hint || '';         // uzun dillerde tek satıra sığmazsa üstüne gelince tamamı
   gaze();
-  if ($('my-score')) { $('my-score').hidden = !S.match; if (S.match) $('my-score').querySelector('b').textContent = S.match.scores[0]; }
+  if ($('pts-chip')) { $('pts-chip').hidden = !S.match; if (S.match) $('pts-chip').querySelector('b').textContent = S.match.scores[0]; }   // puan: sol üstte, göze batmadan
   renderRank();
   const hold = Date.now() < resultHold;                                    // bitiş efekti oynarken sonuç ekranı bekler
   $('result').hidden = !S.over || !!tut || hold;                           // alıştırmada tebrik rehber kartında
   if (S.over && !tut) renderResult(); else shownResult = '';
+}
+
+// Okeyle bitebilirken müzik heyecanlı bölüme geçer; durum bitince (okey efekti de görünsün diye) biraz sonra normale döner
+let hypeOn = false, hypeOff = null;
+function setHype(on) {
+  if (typeof Music === 'undefined' || !Music.setHype) return;
+  if (on) { clearTimeout(hypeOff); hypeOff = null; if (!hypeOn) { hypeOn = true; Music.setHype(true); } }
+  else if (hypeOn && !hypeOff) hypeOff = setTimeout(() => { hypeOn = false; hypeOff = null; Music.setHype(false); }, 2600);
 }
 
 // ---- bitiş efekti: taş keçeye çarpar (sarsıntı, halka, toz). Okeyle bitince büyük gösteri: ışık patlaması,
@@ -670,15 +846,25 @@ function finishFX(okey) {
   fx.className = 'okey-fx';
   if (tile) {                                                             // taş henüz havada (transform): yerleşim konumunu kullan
     const a = tbl.getBoundingClientRect(), b = pile.getBoundingClientRect();
-    fx.style.setProperty('--x', (b.left + b.width / 2 - a.left).toFixed(0) + 'px');
-    fx.style.setProperty('--y', (b.top + tile.offsetTop + tile.offsetHeight / 2 - a.top).toFixed(0) + 'px');
+    // ekran pikseli → masa pikseli: ayrı pencerede masa ölçekli (zoom); bölünmezse efekt büyük pencerede sağ alta kayıp kesiliyordu
+    fx.style.setProperty('--x', ((b.left + b.width / 2 - a.left) / zoom).toFixed(0) + 'px');
+    fx.style.setProperty('--y', ((b.top - a.top) / zoom + tile.offsetTop + tile.offsetHeight / 2).toFixed(0) + 'px');
   }
   let sparks = ''; for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2 + Math.random() * 0.2, v = 90 + Math.random() * 150; sparks += `<i style="--dx:${(Math.cos(a) * v).toFixed(0)}px;--dy:${(Math.sin(a) * v).toFixed(0)}px;--s:${(0.5 + Math.random()).toFixed(2)};--d:${(Math.random() * 0.15).toFixed(2)}s"></i>`; }
-  fx.innerHTML = `<div class="ofx-flash"></div><div class="ofx-rays"></div><div class="ofx-wave w1"></div><div class="ofx-wave w2"></div><div class="ofx-sparks">${sparks}</div><div class="ofx-stamp">OKEY!</div>`;
+  // uçuşan okey taşları ve altınlar
+  let flying = ''; for (let i = 0; i < 34; i++) {
+    const a = Math.random() * Math.PI * 2, v = 160 + Math.random() * 260, coin = i % 3 === 0;
+    flying += `<i class="${coin ? 'coin' : ''}" style="--dx:${(Math.cos(a) * v).toFixed(0)}px;--dy:${(Math.sin(a) * v - 120).toFixed(0)}px;--rot:${(Math.random() * 900 - 450).toFixed(0)}deg;--d:${(Math.random() * 0.2).toFixed(2)}s;color:var(--c${i % 4})">${coin ? '' : 1 + Math.floor(Math.random() * 13)}</i>`;
+  }
+  fx.innerHTML = `<div class="ofx-flash"></div><div class="ofx-flash2"></div><div class="ofx-rays"></div><div class="ofx-wave w1"></div><div class="ofx-wave w2"></div><div class="ofx-wave w3"></div>` +
+    `<div class="ofx-sparks">${sparks}</div><div class="ofx-tiles">${flying}</div><div class="ofx-stamp">OKEY!</div>`;
   tbl.appendChild(fx);
-  tbl.classList.remove('shake'); void tbl.offsetWidth; tbl.classList.add('shake');
-  if (typeof Sound !== 'undefined' && Sound.playOkey) setTimeout(() => Sound.playOkey(), 500);
-  setTimeout(() => { fx.remove(); tbl.classList.remove('shake'); }, 2300);
+  tbl.classList.remove('shake', 'okey-punch'); void tbl.offsetWidth; tbl.classList.add('shake', 'okey-punch');
+  if (typeof Sound !== 'undefined') {
+    if (Sound.playOkey) setTimeout(() => Sound.playOkey(), 500);
+    if (Sound.playLeagueUp) setTimeout(() => Sound.playLeagueUp(), 700);   // ardından parlak arpej + akor + parıltı
+  }
+  setTimeout(() => { fx.remove(); tbl.classList.remove('shake', 'okey-punch'); }, 2600);
 }
 
 // ---- el ve maç sonu ekranı ----
@@ -776,12 +962,12 @@ async function awardLP() {
   Store.addMatch({ t: Date.now(), lv: S.level, len: m.len, place, lp: after - before, after, hands: m.hand, scores: m.scores.slice() });
   render();
 }
-// Üst çubuktaki rütbe rozeti: simge + bu rütbedeki ilerleme
+// Üst çubuktaki rütbe rozeti: küçük alanda sade, belirgin kalkan (League.miniBadge) + bu rütbedeki ilerleme
 let rankShown = -1;
 function renderRank() {
   const b = $('rank-btn'); if (!b) return;
   const k = League.rankOf(LG.lp);
-  if (rankShown !== k) { rankShown = k; b.querySelector('.rb-em').innerHTML = League.emblem(k); }
+  if (rankShown !== k) { rankShown = k; b.querySelector('.rb-em').innerHTML = League.miniBadge(k); }
   b.querySelector('.rb-bar i').style.width = (League.progress(LG.lp) * 100).toFixed(1) + '%';
   b.title = `${League.rankName(k)} · ${LG.lp} LP`;
 }
@@ -984,7 +1170,7 @@ async function devSeed() {
 $('result').addEventListener('click', e => {                               // el / maç sonu düğmeleri
   const b = e.target.closest('[data-res]'); if (!b) return;
   if (b.dataset.res === 'next') nextHand();
-  else if (b.dataset.res === 'rematch') newGame(true, { level: S.level, len: S.match.len });
+  else if (b.dataset.res === 'rematch') newGame(true, { level: S.level, len: S.match.len }, 'rematch');
   else newGame();
 });
 if ($('rank-btn')) $('rank-btn').onclick = () => League.ladder();
@@ -1016,6 +1202,7 @@ function smoothArrange(mode) {
     if (!Tutorial.allows('arrange')) return;
     if (handMade && !tut) { setUndo(new Map(S.hands[0].map(t => [t.id, { r: t.r, x: t.x }]))); handMade = false; }
     animateRack(() => arrangeRack(mode));
+    if (typeof Sound !== 'undefined' && Sound.playArrange) Sound.playArrange(S.hands[0].length);   // dizilme sesi
     Tutorial.done('arrange');
   } catch (err) {                                                         // bir şey ters giderse sessizce yutma: ekrana yaz
     console.error(err);
@@ -1050,16 +1237,30 @@ function renderMusic() {
   const curT = Music.current(), playing = Music.isPlaying() && !Sound.isMuted();
   const rows = Music.tracks().map((tr, i) => ({ i, name: I18N.t('trk_' + i), mood: I18N.t(MOOD_KEY[tr.mood] || 'mood_surprise') }));
   rows.push({ i: 7, name: I18N.t('surprise'), mood: curT === 7 && I18N.lang() === 'tr' ? Music.info().name : I18N.t('surprise_d') });
-  list.innerHTML = rows.map(r => `<li><button type="button" data-trk="${r.i}" class="${r.i === curT ? 'sel' : ''}${r.i === curT && playing ? ' on' : ''}">` +
-    `<span class="eq"><i></i><i></i><i></i></span><b>${r.name}</b><small>${r.mood}</small></button></li>`).join('');
+  // liste bir kez çizilir, sonra yalnızca seçili satır güncellenir: seçim zemini satırdan satıra kayabilsin
+  const btns = list.querySelectorAll('[data-trk]');
+  if (btns.length !== rows.length) {
+    list.innerHTML = rows.map(r => `<li><button type="button" data-trk="${r.i}"><span class="eq"><i></i><i></i><i></i></span><b></b><small></small></button></li>`).join('');
+    glassify(list);
+  }
+  list.querySelectorAll('[data-trk]').forEach((b, k) => {
+    const r = rows[k]; b.querySelector('b').textContent = r.name; b.querySelector('small').textContent = r.mood;
+    b.classList.toggle('sel', r.i === curT); b.classList.toggle('on', r.i === curT && playing);
+  });
   $('vol-music').value = Math.round(Sound.musicVolume() * 100);
   $('vol-sfx').value = Math.round(Sound.sfxVolume() * 100);
+  ['vol-music', 'vol-sfx'].forEach(id => $(id).style.setProperty('--p', `${$(id).value}%`));   // dolu kısım
   $('music-muted').hidden = !Sound.isMuted();
 }
 function musicPop(show) {
   const pop = $('music-pop'); if (!pop) return;
   if (show == null) show = pop.hidden;
   pop.hidden = !show; $('music-btn').classList.toggle('on', show);
+  if (show) {                                                             // panelin oku her zaman müzik düğmesini göstersin
+    const r = $('music-btn').getBoundingClientRect(), B = document.body.getBoundingClientRect();
+    const cx = (r.left + r.width / 2 - B.left) / zoom;
+    pop.style.right = `${Math.max(8, document.body.clientWidth - cx - 20)}px`;
+  }
   if (show) renderMusic();
 }
 if ($('music-btn')) $('music-btn').onclick = e => { e.stopPropagation(); musicPop(); };
@@ -1070,12 +1271,16 @@ if ($('trk-list')) $('trk-list').addEventListener('click', e => {
   if (i === 7) Sound.surprise(); else Sound.setTrack(i);
   renderMusic();
 });
-if ($('vol-music')) $('vol-music').oninput = e => Sound.setMusicVolume(e.target.value / 100);
+if ($('vol-music')) $('vol-music').oninput = e => { Sound.setMusicVolume(e.target.value / 100); e.target.style.setProperty('--p', `${e.target.value}%`); };
 if ($('vol-sfx')) {
-  $('vol-sfx').oninput = e => Sound.setSfxVolume(e.target.value / 100);
+  $('vol-sfx').oninput = e => { Sound.setSfxVolume(e.target.value / 100); e.target.style.setProperty('--p', `${e.target.value}%`); };
   $('vol-sfx').onchange = () => Sound.playClick();                          // bırakınca yeni düzeyi duyur
 }
-document.addEventListener('click', e => { const pop = $('music-pop'); if (pop && !pop.hidden && !e.target.closest('#music-pop, #music-btn')) musicPop(false); });
+document.addEventListener('click', e => {                                // panel yalnızca dışına ya da müzik düğmesine basınca kapanır
+  const pop = $('music-pop'); if (!pop || pop.hidden) return;
+  // composedPath: parça seçince liste yeniden çizilip tıklanan satır silinse de tıklamanın panelin içinde olduğu bilinir
+  if (!e.composedPath().some(n => n.id === 'music-pop' || n.id === 'music-btn')) musicPop(false);
+});
 document.addEventListener('keydown', e => { const pop = $('music-pop'); if (e.key === 'Escape' && pop && !pop.hidden) { e.stopPropagation(); musicPop(false); } }, true);
 if ($('sound-btn')) {
   $('sound-btn').onclick = () => {
@@ -1114,7 +1319,21 @@ function fit() {                                                          // mas
   document.body.style.height = `${h}px`;
   document.body.style.zoom = zoom;
 }
-if (WIN) { document.documentElement.classList.add('win'); fit(); addEventListener('resize', fit); }
+// Pencere boyutu değişirken: geçişler duraklar (yarım kalan taş animasyonları yanlış yerden gelmesin), sürükleme
+// iptal edilir; boyut oturunca masa temiz yeniden çizilir, açık müzik paneli ve rehber yerine oturur.
+let resizeTmr = null;
+function onResize() {
+  fit();
+  document.documentElement.classList.add('resizing');
+  if (drag) endDrag(null, true);
+  clearTimeout(resizeTmr);
+  resizeTmr = setTimeout(() => {
+    document.documentElement.classList.remove('resizing');
+    if (S) render();
+    if (window.Tutorial && Tutorial.active()) Tutorial.place();
+  }, 160);
+}
+if (WIN) { document.documentElement.classList.add('win'); fit(); addEventListener('resize', onResize); }
 if ($('window-btn')) {
   if (WIN || typeof chrome === 'undefined' || !chrome.windows) $('window-btn').hidden = true;
   else $('window-btn').onclick = () => popOut().catch(() => {});
@@ -1169,15 +1388,15 @@ const Tutorial = (() => {
     $('tut-try').hidden = !!st.btn || !!st.watch; $('tut-try').textContent = I18N.t('tut_try');
     $('tut-skip').hidden = tut.step === STEPS.length - 1;
     $('tut-dots').innerHTML = STEPS.map((_, k) => `<i class="${k === tut.step ? 'on' : k < tut.step ? 'done' : ''}"></i>`).join('');
-    const W = innerWidth / zoom, H = innerHeight / zoom, cw = card.offsetWidth, ch = card.offsetHeight;
-    const r = st.hole && union(st.hole);
+    const W = document.body.clientWidth, H = document.body.clientHeight, cw = card.offsetWidth, ch = card.offsetHeight;
+    const r = st.hole && union(st.hole), B = document.body.getBoundingClientRect();   // masaya göre konum
     if (!r) {                                                             // ışık yok: kart ortada (izlerken üstte, masayı kapatmasın)
       hole.classList.add('none'); card.dataset.side = '';
       card.style.left = `${(W - cw) / 2}px`; card.style.top = st.watch ? '10px' : `${(H - ch) / 2}px`;
       return;
     }
     hole.classList.remove('none');
-    const pad = 6, x = r.left / zoom - pad, y = r.top / zoom - pad, w = r.width / zoom + pad * 2, h = r.height / zoom + pad * 2;
+    const pad = 6, x = (r.left - B.left) / zoom - pad, y = (r.top - B.top) / zoom - pad, w = r.width / zoom + pad * 2, h = r.height / zoom + pad * 2;
     Object.assign(hole.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
     const below = y + h + 14 + ch <= H - 8, above = y - ch - 14 >= 8;
     const top = below ? y + h + 14 : above ? y - ch - 14 : 8;
@@ -1242,6 +1461,24 @@ function tutorialBot() {
   if (typeof Sound !== 'undefined') Sound.playDiscard();
   next();
 }
+// ---- seçim gruplarında kayan seçim (maç uzunluğu, tema, grafik…): seçili seçeneğin dolu zemini başka seçeneğe
+// geçince bir yüzey üzerinde kayar gibi oraya gider. Grup ilk görününce animasyonsuz yerleşir.
+function glassify(box) {
+  if (box._glass) return;
+  const g = document.createElement('i'); g.className = 'glass'; box.prepend(g); box._glass = g;
+  let first = true;
+  const place = () => {
+    const sel = box.querySelector(':scope > .sel') || box.querySelector(':scope > li > .sel');   // müzik listesi: ul > li > button
+    if (!sel || !box.offsetWidth) { g.style.opacity = '0'; return; }
+    if (first) g.style.transition = 'none';
+    Object.assign(g.style, { left: `${sel.offsetLeft}px`, top: `${sel.offsetTop}px`, width: `${sel.offsetWidth}px`, height: `${sel.offsetHeight}px`, opacity: '1' });
+    if (first) { g.getBoundingClientRect(); g.style.transition = ''; first = false; }
+  };
+  new MutationObserver(ms => { if (ms.some(m => m.target !== g)) place(); }).observe(box, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  new ResizeObserver(() => { first = true; place(); }).observe(box);   // görünür olunca ya da boyut değişince anında yerleş
+  place();
+}
+document.querySelectorAll('.lens, .seg, .levels').forEach(glassify);
 (async () => {                                                            // açılışta son oyuna kaldığı yerden devam
   if (!WIN && typeof chrome !== 'undefined' && chrome.windows) {          // oyun zaten pencerede açıksa ona geç
     const id = await gameWindow().catch(() => null);
