@@ -950,3 +950,97 @@ html.dragging, html.dragging * { cursor: grabbing !important; }
 :root[data-gfx="low"] .seat.turn .avatar, :root[data-gfx="low"] .avatar .head { animation: none; }
 .pile.ind .label b { display: inline-grid; place-items: center; min-width: 18px; height: 16px; margin-left: 3px; padding: 0 3px; border-radius: 4px; background: var(--tile-grad); box-shadow: 0 1px 0 var(--tile-edge), 0 2px 0 var(--tile-edge2); font-size: 11px; letter-spacing: 0; }
 
+
+/* =====================================================================
+   MASA: oyunun tamamı ıstakayla aynı ahşaptan bir masa. Çuha bu ahşap
+   çerçevenin içine gömülü; kontroller taşlarla aynı fildişi malzemeden.
+   Renkler temanın ıstaka renklerinden gelir, her temada uyumlu kalır.
+   ===================================================================== */
+body {
+  background:
+    var(--grain),
+    linear-gradient(180deg, var(--rack-hi) 0%, var(--rack-mid) 38%, var(--rack-mid) 70%, var(--rack-ledge) 100%);
+  background-size: 760px 200px, auto;
+}
+:root[data-theme="light"] body { background: var(--grain), linear-gradient(180deg, var(--rack-hi) 0%, var(--rack-mid) 38%, var(--rack-mid) 70%, var(--rack-ledge) 100%); background-size: 760px 200px, auto; }
+
+/* üst çubuk: ahşabın üstünde, krem yazı */
+#top-bar { background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.12)); border-bottom: 0; color: #f7efe0; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
+#title:hover { background: rgba(0, 0, 0, 0.2); }
+#title-input { color: #f7efe0; background: rgba(0, 0, 0, 0.25); }
+#level-chip { color: #f7efe0; background: rgba(0, 0, 0, 0.25); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.1); text-shadow: none; }
+/* üst çubuk ikonları: ahşaba oyulmuş yuvalar */
+#top-bar .btn.icon, #top-bar .btn.icon:hover {
+  background: rgba(0, 0, 0, 0.22);
+  color: #f7efe0;
+  border: 0;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+#top-bar .btn.icon:hover { background: rgba(0, 0, 0, 0.32); }
+#top-bar .btn.icon:active { transform: none; box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.1); }
+
+/* çuha: ahşap çerçeveye gömülü, kenarlarında gölge */
+#table {
+  margin: 2px 8px 8px;
+  border-radius: 16px;
+  background: var(--noise), radial-gradient(120% 90% at 50% 40%, var(--bg) 0%, var(--bg2) 100%);
+  box-shadow: inset 0 3px 14px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+:root[data-theme="light"] #table { background: radial-gradient(120% 90% at 50% 40%, var(--bg) 0%, var(--bg2) 100%); box-shadow: inset 0 3px 12px rgba(28, 52, 36, 0.35), inset 0 0 0 1px rgba(0, 0, 0, 0.18), 0 1px 0 rgba(255, 255, 255, 0.3); }
+#rack { margin-bottom: 8px; }
+
+/* ---- butonlar: taş malzemesi (fildişi yüz, katmanlı kenar) ---- */
+.btn, .btn.ghost, .btn.tool, .btn.tool:hover {
+  background: var(--tile-grad);
+  color: var(--c2);
+  border: 0;
+  border-radius: 8px;
+  font-family: "Arial Rounded MT Bold", "Segoe UI", system-ui, sans-serif;
+  font-weight: 800;
+  text-shadow: none;
+  box-shadow: inset 0 1px 0 var(--tile-hi), 0 1.5px 0 var(--tile-edge), 0 3px 0 var(--tile-edge2), 0 4px 7px rgba(0, 0, 0, 0.3);
+}
+.btn.tool:hover { filter: brightness(1.03); }
+.btn.tool:active { transform: translateY(2px); box-shadow: inset 0 1px 0 var(--tile-hi), 0 1px 0 var(--tile-edge2), 0 2px 3px rgba(0, 0, 0, 0.25); }
+/* minik taşlar artık taşın üstünde renkli sayılar */
+.mini i { width: auto; height: auto; background: none; box-shadow: none; font-size: 12px; }
+.mini { gap: 1px; margin-right: 1px; }
+.btn.tool.undo { color: color-mix(in srgb, var(--c2) 65%, transparent); }
+.btn.tool.undo:hover { color: var(--c2); }
+/* ana buton: vurgu renginde ama aynı katmanlı kenar */
+.btn.primary, .btn.primary:hover {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, #fff) 0%, var(--accent) 60%);
+  color: #17140c;
+  font-family: "Arial Rounded MT Bold", "Segoe UI", system-ui, sans-serif;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 1.5px 0 color-mix(in srgb, var(--accent) 70%, #000), 0 3px 0 color-mix(in srgb, var(--accent) 50%, #000), 0 5px 10px rgba(0, 0, 0, 0.3);
+}
+.btn.primary:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 1px 0 color-mix(in srgb, var(--accent) 50%, #000), 0 2px 4px rgba(0, 0, 0, 0.25); }
+
+/* ---- oyuncu adı: avatarın altında taştan isimlik ---- */
+.plate b {
+  padding: 1px 8px 2px;
+  border-radius: 5px;
+  background: var(--tile-grad);
+  color: var(--c2);
+  font-family: "Arial Rounded MT Bold", "Segoe UI", system-ui, sans-serif;
+  font-size: 12px;
+  text-shadow: none;
+  box-shadow: inset 0 1px 0 var(--tile-hi), 0 1px 0 var(--tile-edge), 0 2px 0 var(--tile-edge2), 0 3px 5px rgba(0, 0, 0, 0.25);
+}
+.plate { gap: 4px; }
+.seat.turn .plate b { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, #fff), var(--accent)); color: #17140c; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 1px 0 color-mix(in srgb, var(--accent) 70%, #000), 0 2px 0 color-mix(in srgb, var(--accent) 50%, #000), 0 3px 6px rgba(0, 0, 0, 0.25); }
+.seat.turn .plate small { color: var(--text); }
+
+/* sıra hapı: taş malzemesiyle aynı dil */
+.turn-pill.hot { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, #fff), var(--accent)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 1.5px 0 color-mix(in srgb, var(--accent) 60%, #000), 0 3px 6px rgba(0, 0, 0, 0.25); font-family: "Arial Rounded MT Bold", "Segoe UI", system-ui, sans-serif; }
+
+/* düşük grafik: katmanlı gölgeler tek kenara iner */
+:root[data-gfx="low"] .btn, :root[data-gfx="low"] .plate b { box-shadow: 0 2px 0 var(--tile-edge2); }
+:root[data-gfx="low"] #table { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35); }
+
+/* ---- ıstaka görünümü: 3D (perspektif) ya da eski düz ıstaka ---- */
+#rack { transition: transform .45s cubic-bezier(.22, 1, .36, 1); }
+:root[data-rack="flat"] #rack { transform: none; border-bottom: 0; }
+/* düğmenin ikonu şu anki görünümün tersini gösterir: neye geçeceğini */
+:root:not([data-rack="flat"]) #rack-btn .r3d,
+:root[data-rack="flat"] #rack-btn .rflat { display: none; }
