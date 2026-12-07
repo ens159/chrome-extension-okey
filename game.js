@@ -7,7 +7,8 @@ I18N.apply();                                                            // sayf
 // Araç çubuğu açılır penceresinde değil miyiz? (ayrı pencere ?win=1, ya da sayfa kendi sekmesinde açıldıysa)
 // Öyleyse masa pencereyi doldurana kadar ölçeklenir; pencere büyüdükçe o da büyür.
 const isPopup = () => { try { return chrome.extension.getViews({ type: 'popup' }).includes(window); } catch (e) { return innerWidth <= 800 && innerHeight <= 600; } };
-const WIN = new URLSearchParams(location.search).has('win') || (typeof chrome !== 'undefined' && !!chrome.extension && !isPopup());
+// Sekme sayılması için ayrıca popup'ın en büyük boyutundan (800×600) büyük olmalı: tespit yanılırsa popup küçülüp boş kalmasın
+const WIN = new URLSearchParams(location.search).has('win') || (typeof chrome !== 'undefined' && !!chrome.extension && !isPopup() && (innerWidth > 810 || innerHeight > 610));
 let zoom = 1;                                                             // pencere modunda masanın ölçeği
 let tut = null;                                                           // etkileşimli rehber durumu: { step, back, junk, need, hold }
 let S = null, cur = null, timer = null, anim = null, drag = null, sel = null, animFin = false, hintHTML = '', hintTmr = null;   // cur: açık kayıt {id, name, created}; sel: tıklanarak seçilen taş
@@ -305,6 +306,7 @@ function stop() { clearTimeout(timer); cur = null; }                      // aç
 async function newGame(cancelable = true) {
   const level = await askLevel(cancelable && !!cur);
   if (!level) return false;
+  Tutorial.abort();                                                       // rehberin ortasında yeni oyun: alıştırma bırakılır
   clearTimeout(timer); cur = null; sel = null;                            // eski oyunun bekleyen bot hamlesi/kaydı araya girmesin
   const deck = Okey.newDeck();
   const ind = deck.splice(deck.findIndex(t => !t.fake), 1)[0];            // gösterge sahte okey olamaz
@@ -319,6 +321,7 @@ async function newGame(cancelable = true) {
   return true;
 }
 function openSave(sv) {
+  Tutorial.abort();                                                       // rehber açıkken kayıt yüklendiyse alıştırma bırakılır
   clearTimeout(timer); anim = null; sel = null;
   S = sv.state; cur = { id: sv.id, name: sv.name, created: sv.created };
   S.level = S.level || 'normal';                                          // zorluk eklenmeden önceki kayıtlar
@@ -631,7 +634,7 @@ document.addEventListener('pointermove', e => {
     drag.live = true;
     const f = drag.el.cloneNode(true);
     f.removeAttribute('id'); f.classList.remove('sel', 'glow', 'land', 'fly'); f.classList.add('floating');   // kopya eski animasyonları taşımasın
-    f.style.setProperty('--tw', '34px'); f.style.setProperty('--th', '47px'); f.style.setProperty('--r', '5px');
+    f.style.setProperty('--tw', '34px'); f.style.setProperty('--th', '47px'); f.style.setProperty('--r', '2.5px');
     if (drag.k !== 'rack') { const k = 34 * zoom / drag.w; drag.gx *= k; drag.gy *= k; }   // masadaki taş ıstaka boyuna küçülür
     document.body.appendChild(f); drag.float = f;
     drag.el.classList.add('lifted');                                      // asıl taş yerinde görünmesin
@@ -769,7 +772,7 @@ function smoothArrange(mode) {
   try {
     sel = null;
     if (!Tutorial.allows('arrange')) return;
-    if (handMade) { setUndo(new Map(S.hands[0].map(t => [t.id, { r: t.r, x: t.x }]))); handMade = false; }
+    if (handMade && !tut) { setUndo(new Map(S.hands[0].map(t => [t.id, { r: t.r, x: t.x }]))); handMade = false; }
     animateRack(() => arrangeRack(mode));
     Tutorial.done('arrange');
   } catch (err) {                                                         // bir şey ters giderse sessizce yutma: ekrana yaz
@@ -832,6 +835,7 @@ async function popOut() {
   window.close();
 }
 function fit() {                                                          // masayı pencereye sığdır
+  if (innerWidth < 200 || innerHeight < 200) return;                      // pencere henüz boyutlanmadı: sıfır ölçek olmasın
   zoom = Math.min(innerWidth / 760, innerHeight / 590);
   // geniş ya da uzun pencerede yanlarda boş bant kalmasın: masa pencerenin oranına uzar
   // (en çok %40 daha geniş, %25 daha uzun; daha ötesi ahşap zeminle dolar)
@@ -921,6 +925,8 @@ const Tutorial = (() => {
     deal(); showTitle(); render();
     $('tutorial').hidden = false; requestAnimationFrame(place);
   }
+  // Rehberi sessizce kapat (oyuncu menüden başka bir oyuna geçti); dönülecek oyun açılmaz
+  function abort() { if (!tut) return; tut = null; $('tutorial').hidden = true; mark(); }
   async function end() {
     if (!tut) return;
     const back = tut.back; tut = null;
@@ -954,7 +960,7 @@ const Tutorial = (() => {
   }, true);
   addEventListener('resize', () => { if (tut) place(); });
   document.addEventListener('langchange', () => { if (tut) place(); });
-  return { start, end, seen, allows, done, tick, place, active: () => !!tut };
+  return { start, end, abort, seen, allows, done, tick, place, active: () => !!tut };
 })();
 window.Tutorial = Tutorial;
 // Alıştırmada botlar: desteden çekip çektiğini geri atar; soldaki bot (3) oyuncunun beklediği taşı atar
