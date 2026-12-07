@@ -46,5 +46,12 @@ const Store = (() => {
     await area.remove('okey');
   }
 
-  return { list, load, put, remove, currentId, setCurrent, newId, randomName, migrate, get, set: o => area.set(o) };
+  // Biten oyunlar: tam kayıt silinir, yalnızca özeti kalır (istatistikler için). En çok 300 oyun.
+  // Özet: { t: zaman, lv: zorluk, w: kazanan (0 sen, 1-3 bot, -1 berabere), who: kazanan botun adı, moves: hamle, how: 'okey' | 'pairs' | '' }
+  const HIST = 'history', HMAX = 300;
+  async function history() { const h = (await get(HIST))[HIST]; return Array.isArray(h) ? h.filter(r => r && typeof r === 'object') : []; }
+  async function addHistory(rec) { const h = await history(); h.push(rec); await area.set({ [HIST]: h.slice(-HMAX) }); }
+  const clearHistory = () => area.remove(HIST);
+
+  return { list, load, put, remove, currentId, setCurrent, newId, randomName, migrate, get, set: o => area.set(o), history, addHistory, clearHistory };
 })();
