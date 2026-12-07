@@ -9,6 +9,7 @@ I18N.apply();                                                            // sayf
 const isPopup = () => { try { return chrome.extension.getViews({ type: 'popup' }).includes(window); } catch (e) { return innerWidth <= 800 && innerHeight <= 600; } };
 const WIN = new URLSearchParams(location.search).has('win') || (typeof chrome !== 'undefined' && !!chrome.extension && !isPopup());
 let zoom = 1;                                                             // pencere modunda masanın ölçeği
+let tut = null;                                                           // etkileşimli rehber durumu: { step, back, junk, need, hold }
 let S = null, cur = null, timer = null, anim = null, drag = null, sel = null, animFin = false, hintHTML = '', hintTmr = null;   // cur: açık kayıt {id, name, created}; sel: tıklanarak seçilen taş
 // ---- karakterler: 15 kişi, her oyunda Math.random ile 3'ü masaya oturur ----
 // Yüzler özelliklerden üretilir (48×48 SVG, kalın kontur). Her yüzde ayrı göz (.el/.er), kaş (.bl/.br) ve ağız katmanları
@@ -223,11 +224,11 @@ function say(p, mood, chance = 1) {
 // Süre, sıranın sana geçtiği andan ya da son hareketinden (tıklama, sürükleme, tuş) sayılır;
 // taş dizerken kimse söylenmez. 6 sn: biri sıkılır · 12 sn: biri sitem eder · 20 sn: herkes kızar · sonra 15 sn'de bir söylenirler.
 let turnAt = 0, lastAct = 0, nagStep = 0;
-const busy = () => ['level-pick', 'settings', 'lang-first'].some(id => { const e = document.getElementById(id); return e && !e.hidden; });
+const busy = () => (tut && tut.hold) || ['level-pick', 'settings', 'lang-first', 'stats'].some(id => { const e = document.getElementById(id); return e && !e.hidden; });
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { lastAct = Date.now(); }, true));
 function nagReset() { turnAt = lastAct = Date.now(); nagStep = 0; }
 setInterval(() => {
-  if (!S || S.over || S.turn !== 0 || document.hidden || busy()) return;
+  if (!S || S.over || S.turn !== 0 || document.hidden || busy() || tut) return;
   const idle = (Date.now() - Math.max(turnAt, lastAct)) / 1000;
   if (idle < 6) { nagStep = 0; return; }
   const bot = () => 1 + Math.floor(Math.random() * 3);
@@ -330,11 +331,29 @@ function openSave(sv) {
   }
   Store.setCurrent(cur.id); showTitle(); next();
 }
-function save() { return cur ? Store.put({ ...cur, updated: Date.now(), state: S }) : Promise.resolve(); }
+function save() { return cur && S && !S.over && !tut ? Store.put({ ...cur, updated: Date.now(), state: S }) : Promise.resolve(); }   // biten oyun kaydedilmez, özeti tutulur
+// Oyun bitti: özeti istatistiklere ekle, tam kaydı sil (biten oyunlar depolamada birikmesin)
+function recordEnd() {
+  if (!S || !S.over || S.recorded || !cur || tut) return;
+  S.recorded = true;
+  const fin = S.center && S.center[0], w = S.winner;
+  const how = w < 0 || !fin ? '' : Okey.isOk(fin, S.okey) ? 'okey' : Okey.isPairHand(S.hands[w], S.okey) ? 'pairs' : '';
+  Store.addHistory({ t: Date.now(), lv: S.level || 'normal', w, who: w > 0 ? who(w).name : null, moves: S.moves || null, how });
+  Store.remove(cur.id); Store.setCurrent(null);
+}
+// Açılışta: eski sürümlerden kalan bitmiş tam kayıtları özete çevir ve sil
+async function archiveFinished() {
+  for (const sv of await Store.list()) {
+    if (!sv.state || !sv.state.over) continue;
+    await Store.addHistory({ t: sv.updated || sv.created || Date.now(), lv: sv.state.level || 'normal', w: sv.state.winner ?? -1, who: null, moves: null, how: '' });
+    await Store.remove(sv.id);
+  }
+}
 function next() {
-  clearTimeout(timer); render(); anim = null; animFin = false; save();
+  clearTimeout(timer); render(); anim = null; animFin = false; save(); recordEnd();
   if (S.turn === 0) nagReset();                                           // sabırsızlık sayacı sıranın başından başlar
   if (!S.over && S.turn !== 0) timer = setTimeout(botPlay, 750 + Math.random() * 650);   // düşünme süresi her hamlede biraz farklı
+  Tutorial.tick();
 }
 function refresh() { render(); save(); }                                  // bot zamanlayıcısına dokunmadan çiz + kaydet
 // at: {r, x} ıstakada bırakılan yer (yoksa ilk boş yer)
@@ -349,7 +368,7 @@ function takeDiscard(p, at) {
 function discard(p, i) {
   if (i < 0 || i >= S.hands[p].length) return false;                     // splice(-1) son taşı atardı
   const t = S.hands[p].splice(i, 1)[0];
-  S.discards[p].push(t); anim = p;
+  S.discards[p].push(t); anim = p; S.moves = (S.moves || 0) + 1;
   S.turn = (p + 1) % 4; S.phase = 'draw';
   // Deste bittiyse sıradaki oyuncu son atılan taşı yalnızca onunla bitirebiliyorsa alabilir; yoksa el berabere.
   if (!S.deck.length && Okey.findWin(S.hands[S.turn].concat(t), S.okey) < 0) { S.over = true; S.winner = -1; }
@@ -358,7 +377,7 @@ function discard(p, i) {
 // Eli bitir: kalan son taşı ortaya at. Oyun yalnızca bu hamleyle biter; atma alanına atmak asla bitirmez.
 function finish(p, i) {
   if (i < 0 || i >= S.hands[p].length) return false;
-  S.center = [S.hands[p].splice(i, 1)[0]]; animFin = true;
+  S.center = [S.hands[p].splice(i, 1)[0]]; animFin = true; S.moves = (S.moves || 0) + 1;
   S.over = true; S.winner = p; return true;
 }
 // Istakadaki taşları gruplara böl: aynı satırda birbirine değen (aralarında taş sığacak boşluk olmayan) taşlar bir grup
@@ -376,9 +395,10 @@ function flash(msg) {
 }
 function humanFinish(idx) {
   if (idx < 0 || !S || S.over || S.turn !== 0 || S.phase !== 'discard') return false;
+  if (!Tutorial.allows('finish')) return false;
   const t = S.hands[0][idx];
   if (!Okey.rackWins(rackGroups(S.hands[0].filter(x => x !== t)), S.okey)) { flash(I18N.t('not_arranged')); return false; }
-  sel = null; finish(0, idx); next();
+  sel = null; finish(0, idx); next(); Tutorial.done('finish');
   for (let p = 1; p < 4; p++) setMood(p, 'mad', 0);                       // kaybedenler sinirli
   if (typeof Sound !== 'undefined') Sound.playDiscard();
   return true;
@@ -452,6 +472,7 @@ function undoArrange() {
   if (typeof Sound !== 'undefined') Sound.playClick();
 }
 function humanDrawDeck(at, dropped) {
+  if (!Tutorial.allows('draw')) return render();
   const src = $('deck') || $('center');
   const fromRect = src ? src.getBoundingClientRect() : null;
   drawDeck(0, at);
@@ -459,8 +480,10 @@ function humanDrawDeck(at, dropped) {
   next();
   if (drawn) animateTileIn(drawn.id, dropped || fromRect);               // dropped: sürüklenip bırakılan taşın son yeri
   if (typeof Sound !== 'undefined') Sound.playDraw();
+  Tutorial.done('draw');
 }
 function humanTakeDiscard(at, dropped) {
+  if (!Tutorial.allows('take')) return render();
   const src = document.querySelector('#d3 .t.top') || $('d3');
   const fromRect = src ? src.getBoundingClientRect() : null;
   takeDiscard(0, at);
@@ -469,10 +492,12 @@ function humanTakeDiscard(at, dropped) {
   next();
   if (drawn) animateTileIn(drawn.id, dropped || fromRect);
   if (typeof Sound !== 'undefined') Sound.playDraw();
+  Tutorial.done('take');
 }
 function humanDiscard(idx, from) {                                         // from: sürüklenip bırakıldığı yer (yoksa ıstakadaki yeri)
   if (idx < 0 || !S || S.turn !== 0 || S.phase !== 'discard') return false;
   const tileObj = S.hands[0][idx];
+  if (!Tutorial.allows('discard', tileObj && tileObj.id)) { render(); return false; }
   const tileEl = tileObj ? rackEl(tileObj.id) : null;
   const fromRect = from || (tileEl ? tileEl.getBoundingClientRect() : null);
   sel = null;
@@ -481,9 +506,12 @@ function humanDiscard(idx, from) {                                         // fr
   const dEl = document.querySelector('#d0 .t.top');
   flip(dEl, fromRect, { dur: 340 }); land(dEl, 320);
   if (typeof Sound !== 'undefined') Sound.playDiscard();
+  Tutorial.done('discard');
   return true;
 }
 function botPlay() {
+  if (busy()) { timer = setTimeout(botPlay, 500); return; }               // rehber, menü ya da istatistik açıkken bekle
+  if (tut) return tutorialBot();
   const p = S.turn, h = S.hands[p], lv = S.level || 'normal';
   if (S.phase === 'draw') {
     const d = last(S.discards[prev(p)]);
@@ -547,7 +575,7 @@ function render() {
   let r = '';
   for (let row = 0; row < 2; row++) {
     r += `<div class="rr" data-r="${row}">`;
-    for (const t of me.filter(x => x.r === row)) r += tileHTML(t, 'rack', (t.id === wid ? 'win ' : '') + (t.id === sel ? 'sel' : ''), `left:calc(var(--cw) * ${+t.x.toFixed(3)})`);
+    for (const t of me.filter(x => x.r === row)) r += tileHTML(t, 'rack', (t.id === wid || (tut && tut.step === 3 && t.id === tut.junk) ? 'win ' : '') + (t.id === sel ? 'sel' : ''), `left:calc(var(--cw) * ${+t.x.toFixed(3)})`);
     r += '</div>';
   }
   $('rack').innerHTML = r;
@@ -561,7 +589,7 @@ function render() {
   hintHTML = hint ? `<span class="${mine ? 'go' : ''}">${hint}</span>` : '';
   $('hint').innerHTML = hintHTML;
   gaze();
-  $('result').hidden = !S.over;
+  $('result').hidden = !S.over || !!tut;                                    // alıştırmada tebrik rehber kartında
   if (S.over) {
     $('res-title').textContent = S.winner === 0 ? I18N.t('res_you') : S.winner > 0 ? I18N.t('res_bot', { name: who(S.winner).name }) : I18N.t('res_draw');
     $('res-sub').textContent = I18N.t(S.winner === -1 ? 'sub_deck' : fin && Okey.isOk(fin, S.okey) ? 'sub_okey' : S.winner === 0 ? 'sub_you' : 'sub_lose');
@@ -639,7 +667,7 @@ function endDrag(e, cancel) {
   if (d.k === 'rack') {
     const t = me.find(x => x.id === d.id); if (!t) return render();
     const before = new Map([...document.querySelectorAll('#rack .t[data-id]')].map(el => [+el.dataset.id, el.getBoundingClientRect()]));
-    sel = null; setUndo(null); handMade = true; place(t, d.at.r, d.at.x); refresh();
+    sel = null; setUndo(null); handMade = true; place(t, d.at.r, d.at.x); refresh(); Tutorial.done('move');
     flip(rackEl(t.id), fr, { dur: 260 }); land(rackEl(t.id), 240);
     flipMany(me.filter(o => o !== t).map(o => ({ el: rackEl(o.id), from: before.get(o.id) })), 240);   // itilen komşular da kaysın
     if (typeof Sound !== 'undefined') Sound.playClick();
@@ -740,8 +768,10 @@ function smoothArrange(mode) {
   if (!S || S.over) return;
   try {
     sel = null;
+    if (!Tutorial.allows('arrange')) return;
     if (handMade) { setUndo(new Map(S.hands[0].map(t => [t.id, { r: t.r, x: t.x }]))); handMade = false; }
     animateRack(() => arrangeRack(mode));
+    Tutorial.done('arrange');
   } catch (err) {                                                         // bir şey ters giderse sessizce yutma: ekrana yaz
     console.error(err);
     flash(I18N.t('arr_err', { msg: err && err.message }));
@@ -752,7 +782,7 @@ if ($('undo-arr')) $('undo-arr').onclick = undoArrange;
 document.addEventListener('keydown', e => {                              // Ctrl/Cmd+Z: son dizmeyi geri al
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && document.activeElement !== $('title-input')) { e.preventDefault(); undoArrange(); }
 });
-window.Game = { newGame, openSave, stop, current: () => cur, levelName };
+window.Game = { newGame, openSave, stop, current: () => cur, state: () => S, levelName };
 document.addEventListener('langchange', () => { if (S && cur) { render(); showTitle(); } updateSoundIcons(); });                 // ayarlar paneli (settings.js) için
 function updateSoundIcons() {
   if (typeof Sound === 'undefined') return;
@@ -815,6 +845,127 @@ if ($('window-btn')) {
   if (WIN || typeof chrome === 'undefined' || !chrome.windows) $('window-btn').hidden = true;
   else $('window-btn').onclick = () => popOut().catch(() => {});
 }
+// ---- rehber: etkileşimli alıştırma eli ----
+// Gerçek oyuna dokunmaz: önceden kurulmuş ayrı bir el açılır, kaydedilmez, bitince (ya da "Geç") silinir ve
+// oyuncu kaldığı oyuna döner (oyunu yoksa zorluk seçimiyle yeni oyun başlar). Her adımda oyuncu bir şey yapar;
+// rehber ancak o hamle yapılınca ilerler. Adımın dışındaki hamleler engellenir ve nazikçe yönlendirilir.
+const Tutorial = (() => {
+  // her adım: hedef öğeler (ışık birleşimi), beklenen hamle, düğme
+  const STEPS = [
+    { hole: null, btn: 'tut_start', block: true },                       // 1 karşılama
+    { hole: ['#rack'], wait: 'move' },                                    // 2 bir taşı sürükle
+    { hole: ['#center', '#rack'], wait: 'draw' },                         // 3 desteden çek
+    { hole: ['#rack', '#d0'], wait: 'discard' },                          // 4 parlayan taşı at
+    { hole: null, wait: 'myturn', watch: true },                          // 5 botları izle
+    { hole: ['#d3', '#rack'], wait: 'take' },                             // 6 soldakinin taşını al
+    { hole: ['#bottom-mid .tools', '#rack'], wait: 'arrange' },           // 7 Seri Diz
+    { hole: ['#center', '#rack'], wait: 'finish' },                       // 8 eli bitir
+    { hole: null, btn: 'tut_play', block: true },                         // 9 tebrik
+  ];
+  const seen = () => { try { return localStorage.getItem('okey.tutorial') === '1'; } catch (e) { return true; } };
+  const mark = () => { try { localStorage.setItem('okey.tutorial', '1'); } catch (e) {} };
+  // Alıştırma eli: gösterge mavi 4 (okey mavi 5). Oyuncuya siyah 5 eksik bir el; desteden ilk gelen taş işe yaramaz
+  // kırmızı 11; soldaki bot siyah 5'i atar. Botlar alıştırmada çektiği taşı geri atar, kimse oyuncudan önce bitiremez.
+  function deal() {
+    const deck = Okey.newDeck(), take = (c, n) => deck.splice(deck.findIndex(t => !t.fake && t.c === c && t.n === n), 1)[0];
+    const ind = take(1, 4);
+    const mine = [[3, 1], [3, 2], [3, 3], [1, 7], [0, 7], [2, 7], [0, 9], [0, 10], [0, 11], [0, 12], [2, 3], [2, 4], [2, 6], [1, 13]].map(([c, n]) => take(c, n));
+    const need = take(2, 5), junk = take(3, 11);
+    const b1 = deck.splice(0, 14), b2 = deck.splice(0, 14), b3 = [...deck.splice(0, 13), need];
+    deck.push(junk);                                                      // destenin üstü: oyuncunun çekeceği ilk taş
+    tut.need = need.id; tut.junk = junk.id;
+    S = { deck, hands: [mine, b1, b2, b3], discards: [[], [], [], []], ind, okey: { c: 1, n: 5 }, turn: 0, phase: 'draw', over: false, winner: null, level: 'normal', bots: pickBots(), taken: [[], [], [], []] };
+    cur = { id: 'tutorial', name: I18N.t('how_to'), created: Date.now() };
+    sel = null; anim = null; setUndo(null); handMade = false; resetMoods(); layout();
+  }
+  function union(sels) {
+    const rs = sels.map(q => document.querySelector(q)).filter(Boolean).map(e => e.getBoundingClientRect());
+    if (!rs.length) return null;
+    const l = Math.min(...rs.map(r => r.left)), t = Math.min(...rs.map(r => r.top)), rr = Math.max(...rs.map(r => r.right)), b = Math.max(...rs.map(r => r.bottom));
+    return { left: l, top: t, width: rr - l, height: b - t };
+  }
+  function place() {
+    if (!tut) return;
+    const st = STEPS[tut.step], box = $('tutorial'), hole = $('tut-hole'), card = $('tut-card');
+    box.classList.toggle('block', !!st.block);
+    box.classList.toggle('clear', !!st.watch);
+    $('tut-title').textContent = I18N.t(`tut_${tut.step + 1}_t`);
+    $('tut-body').textContent = I18N.t(`tut_${tut.step + 1}_b`);
+    $('tut-next').hidden = !st.btn; $('tut-next-l').textContent = st.btn ? I18N.t(st.btn) : '';
+    $('tut-try').hidden = !!st.btn || !!st.watch; $('tut-try').textContent = I18N.t('tut_try');
+    $('tut-skip').hidden = tut.step === STEPS.length - 1;
+    $('tut-dots').innerHTML = STEPS.map((_, k) => `<i class="${k === tut.step ? 'on' : k < tut.step ? 'done' : ''}"></i>`).join('');
+    const W = innerWidth / zoom, H = innerHeight / zoom, cw = card.offsetWidth, ch = card.offsetHeight;
+    const r = st.hole && union(st.hole);
+    if (!r) {                                                             // ışık yok: kart ortada (izlerken üstte, masayı kapatmasın)
+      hole.classList.add('none'); card.dataset.side = '';
+      card.style.left = `${(W - cw) / 2}px`; card.style.top = st.watch ? '10px' : `${(H - ch) / 2}px`;
+      return;
+    }
+    hole.classList.remove('none');
+    const pad = 6, x = r.left / zoom - pad, y = r.top / zoom - pad, w = r.width / zoom + pad * 2, h = r.height / zoom + pad * 2;
+    Object.assign(hole.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+    const below = y + h + 14 + ch <= H - 8, above = y - ch - 14 >= 8;
+    const top = below ? y + h + 14 : above ? y - ch - 14 : 8;
+    const left = Math.min(Math.max(8, x + w / 2 - cw / 2), W - cw - 8);
+    card.style.left = `${left}px`; card.style.top = `${top}px`;
+    card.dataset.side = below ? 'top' : above ? 'bottom' : '';
+    card.style.setProperty('--ax', `${Math.min(Math.max(18, x + w / 2 - left), cw - 18)}px`);
+  }
+  function go(k) { tut.step = k; tut.hold = !STEPS[k].watch; render(); requestAnimationFrame(place); }
+  // Alıştırmayı başlat. back: dönülecek gerçek oyunun kaydı (yoksa sonunda yeni oyun)
+  async function start(back) {
+    if (tut) return;
+    clearTimeout(timer); await save();
+    tut = { step: 0, back, hold: true };
+    deal(); showTitle(); render();
+    $('tutorial').hidden = false; requestAnimationFrame(place);
+  }
+  async function end() {
+    if (!tut) return;
+    const back = tut.back; tut = null;
+    $('tutorial').hidden = true; mark(); clearTimeout(timer); resetMoods(); setUndo(null);
+    const sv = back && await Store.load(back);                            // alıştırma eli hiç kaydedilmedi; sadece bırakılır
+    if (sv && Okey.validState(sv.state)) openSave(sv); else { cur = null; S = null; await newGame(false); }
+  }
+  // oyun içinden: hamleye izin var mı? (yoksa yönlendir)
+  function allows(action, tileId) {
+    if (!tut) return true;
+    if (action === 'move') return true;                                   // taşları düzenlemek her zaman serbest
+    const st = STEPS[tut.step];
+    if (st.wait !== action && !(tut.step === 7 && action === 'arrange')) { nudge(); return false; }
+    if (action === 'discard' && tileId !== tut.junk) { flash(I18N.t('tut_wrong')); nudge(); return false; }
+    return true;
+  }
+  function done(action) {                                                 // hamle yapıldı: beklenen buysa ilerle
+    if (!tut || STEPS[tut.step].wait !== action) return;
+    setTimeout(() => tut && go(tut.step + 1), action === 'finish' ? 700 : 350);
+  }
+  function tick() { if (tut && STEPS[tut.step].wait === 'myturn' && S.turn === 0 && S.phase === 'draw') done('myturn'); }
+  function nudge() { const c = $('tut-card'); c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge'); }
+  $('tut-next').onclick = () => (tut.step === STEPS.length - 1 ? end() : go(tut.step + 1));
+  $('tut-skip').onclick = end;
+  document.addEventListener('keydown', e => {
+    if (!tut) return;
+    if (e.key === 'Escape') end();
+    else if ((e.key === 'Enter' || e.key === 'ArrowRight') && STEPS[tut.step].btn) $('tut-next').click();
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+  addEventListener('resize', () => { if (tut) place(); });
+  document.addEventListener('langchange', () => { if (tut) place(); });
+  return { start, end, seen, allows, done, tick, place, active: () => !!tut };
+})();
+window.Tutorial = Tutorial;
+// Alıştırmada botlar: desteden çekip çektiğini geri atar; soldaki bot (3) oyuncunun beklediği taşı atar
+function tutorialBot() {
+  const p = S.turn, h = S.hands[p];
+  if (S.phase === 'draw') drawDeck(p);
+  const i = p === 3 ? Math.max(0, h.findIndex(t => t.id === tut.need)) : h.length - 1;
+  discard(p, i);
+  if (typeof Sound !== 'undefined') Sound.playDiscard();
+  next();
+}
 (async () => {                                                            // açılışta son oyuna kaldığı yerden devam
   if (!WIN && typeof chrome !== 'undefined' && chrome.windows) {          // oyun zaten pencerede açıksa ona geç
     const id = await gameWindow().catch(() => null);
@@ -822,7 +973,10 @@ if ($('window-btn')) {
   }
   await askLanguage();                                                    // ilk açılışta dil sorulur
   await Store.migrate(Okey.validState);
+  await archiveFinished();
   const id = await Store.currentId(), sv = id && await Store.load(id);
-  if (sv && Okey.validState(sv.state)) openSave(sv); else newGame(false);
+  const ok = sv && Okey.validState(sv.state);
+  if (!Tutorial.seen()) Tutorial.start(ok ? sv.id : null);                 // ilk açılış: dilden sonra rehber, sonunda oyuna geçilir
+  else if (ok) openSave(sv); else await newGame(false);
 })();
 })();

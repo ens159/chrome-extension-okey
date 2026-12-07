@@ -213,7 +213,7 @@ const Okey = (() => {
   //  guard:  sıradaki oyuncunun topladığı taşlara yakın taş vermekten kaçınma ağırlığı (0: hiç düşünmez)
   // Kolay ve Orta taşları basit bağlantı puanıyla seçer; Zor her atışı deneyip elin kaç taşının gruba oturduğunu hesaplar.
   const PROFILE = {
-    easy:   { see: 0.55, slip: 0.45, noise: 3,   greed: 0.15, guard: 0 },
+    easy:   { see: 0.85, slip: 0.25, noise: 2.5, greed: 0.4,  guard: 0 },
     normal: { see: 0.8,  slip: 0.2,  noise: 1.5, greed: 0.55, guard: 0.4 },
     hard:   { see: 0.95, slip: 0.08, noise: 0.6, greed: 0.8,  guard: 0.35 },
   };
@@ -256,7 +256,14 @@ const Okey = (() => {
     } catch (e) { return false; }
   }
   // 15 taşlı elin değeri: en iyi atıştan sonra kalan 14 taşın değeri (karakter tepkileri için)
+  // 14 taş 7 çift mi? (okeyler eksik eşleri tamamlar) — istatistikte "çiftle bitiş" için
+  function isPairHand(tiles, ok) {
+    if (tiles.length !== 14) return false;
+    const { cnt, j } = counts(tiles, ok); let odd = 0;
+    for (let c = 0; c < 4; c++) for (let n = 1; n <= 13; n++) odd += cnt[c][n] % 2;
+    return odd <= j && (j - odd) % 2 === 0;
+  }
   const bestValue = (h, ok) => (h.length >= 15 ? bestDiscard(h, ok).v : handValue(h, ok));
-  return { newDeck, isOk, face, canWin, findWin, score, validState, bestMelds, counts, arrange, isGroup, isPairs, rackWins, LEVELS, botTake, botDiscard, handValue, bestValue };
+  return { newDeck, isOk, face, canWin, findWin, score, validState, bestMelds, counts, arrange, isGroup, isPairs, rackWins, LEVELS, botTake, botDiscard, handValue, bestValue, isPairHand };
 })();
 if (typeof module !== 'undefined') module.exports = Okey;

@@ -11,7 +11,7 @@
       <svg id="snd-on" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
       <svg id="snd-off" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
     </button>
-    <button id="gear" class="btn ghost icon" data-i18n-title="settings" data-i18n-aria="settings" title="Ayarlar" aria-label="Ayarlar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+    <button id="gear" class="btn ghost icon" data-i18n-title="menu" data-i18n-aria="menu" title="Menü" aria-label="Menü"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </div>
 </header>
 <main id="table">
@@ -22,9 +22,10 @@
 </main>
 <div id="rack"></div>
 <div id="settings" class="scrim" hidden>
-  <aside class="panel" role="dialog" data-i18n-aria="settings" aria-label="Ayarlar">
-    <div class="panel-head"><h2 data-i18n="settings">Ayarlar</h2><button id="close-settings" class="btn ghost icon" data-i18n-aria="close" aria-label="Kapat">✕</button></div>
+  <aside class="panel" role="dialog" data-i18n-aria="menu" aria-label="Menü">
+    <div class="panel-head"><h2 data-i18n="menu">Menü</h2><button id="close-settings" class="btn ghost icon" data-i18n-aria="close" aria-label="Kapat">✕</button></div>
     <button id="new-game" class="btn primary wide" data-i18n="new_game_plus">+ Yeni Oyun</button>
+    <button id="stats-btn" type="button" class="menu-item"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V5M19 20v-6"/></svg><span data-i18n="stats">İstatistiklerim</span><svg class="chev" viewBox="0 0 8 12" width="7" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1l5 5-5 5"/></svg></button>
     <section><h3 data-i18n="theme">Tema</h3>
       <div class="seg" data-key="theme">
         <button data-v="classic" data-i18n="th_classic">Klasik</button>
@@ -38,6 +39,7 @@
     <section><h3 data-i18n="language">Dil</h3>
       <div class="lang-pick"><button id="lang-btn" type="button" class="lang-btn" aria-haspopup="listbox" aria-expanded="false"><span id="lang-cur"></span><svg viewBox="0 0 12 8" width="10" height="7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1.5l5 5 5-5"/></svg></button><ul id="lang-list" class="lang-list" role="listbox" hidden><li><button type="button" role="option" data-lang="tr" lang="tr">Türkçe</button></li><li><button type="button" role="option" data-lang="en" lang="en">English</button></li><li><button type="button" role="option" data-lang="fr" lang="fr">Français</button></li><li><button type="button" role="option" data-lang="de" lang="de">Deutsch</button></li><li><button type="button" role="option" data-lang="it" lang="it">Italiano</button></li><li><button type="button" role="option" data-lang="zh" lang="zh">中文</button></li><li><button type="button" role="option" data-lang="ja" lang="ja">日本語</button></li></ul></div></section>
     <section class="grow"><h3 data-i18n="load_game">Oyun Yükle</h3><ul id="saves"></ul></section>
+    <button id="howto-btn" type="button" class="howto-pill"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.5"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3"/><circle cx="8" cy="11.6" r=".4" fill="currentColor"/></svg><span data-i18n="how_to">Nasıl oynanır?</span></button>
   </aside>
 </div>
 <div id="level-pick" class="overlay modal" hidden>
@@ -50,6 +52,25 @@
       <button data-level="hard"><span class="lvl-badge">III</span><b data-i18n="lv_hard">Zor</b><small data-i18n="lv_hard_d">Hesaplı oynar, yine de şaşar</small></button>
     </div>
     <button id="level-cancel" class="btn ghost-dark" data-i18n="cancel">Vazgeç</button>
+  </div>
+</div>
+<div id="stats" class="overlay modal" hidden>
+  <div class="card stats-card" role="dialog" aria-labelledby="stats-title">
+    <div class="stats-head"><div class="card-title" id="stats-title" data-i18n="stats">İstatistiklerim</div><button id="stats-close" type="button" class="stats-x" data-i18n-aria="close" aria-label="Kapat">✕</button></div>
+    <div id="stats-body"></div>
+  </div>
+</div>
+<div id="tutorial" hidden>
+  <div id="tut-hole"></div>
+  <div id="tut-card" role="dialog" aria-live="polite" aria-labelledby="tut-title">
+    <div id="tut-dots" class="tut-dots"></div>
+    <div id="tut-title" class="tut-title"></div>
+    <p id="tut-body" class="tut-body"></p>
+    <div class="tut-nav">
+      <button id="tut-skip" type="button" class="tut-skip" data-i18n="tut_skip">Geç</button>
+      <span id="tut-try" class="tut-try"></span>
+      <button id="tut-next" type="button" class="btn primary tut-next"><span id="tut-next-l">İleri</span><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></button>
+    </div>
   </div>
 </div>
 <div id="lang-first" class="overlay modal" hidden>
