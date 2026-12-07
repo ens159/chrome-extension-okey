@@ -3,7 +3,7 @@
 const Music = (() => {
   let ac = null, out = null, bus = null, sends = null, noise = null;
   let playing = false, timer = null, step = 0, bar = 0, nextT = 0, track = 0;
-  let mel = null, arpI = 0, quality = 'good', verb = null;               // quality: low | good | high (grafik ayarı)
+  let mel = null, arpI = 0, quality = 'good', verb = null, vol = 0.7;     // vol: kullanıcının müzik ses düzeyi (0..1)               // quality: low | good | high (grafik ayarı)
   const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
   const chance = p => Math.random() < p;
   const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -66,7 +66,7 @@ const Music = (() => {
   // ---- ses zinciri: parçalar -> bus -> kompresör -> çıkış; yankı için ayrı gönderim kanalları ----
   function build(ctx, dest) {
     ac = ctx;
-    out = ac.createGain(); out.gain.value = 0.32; out.connect(dest);
+    out = ac.createGain(); out.gain.value = 0.32 * vol / 0.7; out.connect(dest);
     const comp = ac.createDynamicsCompressor();
     comp.threshold.value = -18; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.25;
     comp.connect(out);
@@ -280,7 +280,7 @@ const Music = (() => {
     if (!ac) build(ctx, dest);
     stop();
     out.gain.cancelScheduledValues(ac.currentTime);
-    out.gain.setValueAtTime(0.0001, ac.currentTime); out.gain.linearRampToValueAtTime(0.32, ac.currentTime + 1.5);   // yumuşak giriş
+    out.gain.setValueAtTime(0.0001, ac.currentTime); out.gain.linearRampToValueAtTime(0.32 * vol / 0.7, ac.currentTime + 1.5);   // yumuşak giriş (0.7 = eski sabit düzey)
     playing = true; step = 0; bar = 0; arpI = 0; mel = null; nextT = ac.currentTime + 0.08;
     tick();
   }
@@ -294,5 +294,7 @@ const Music = (() => {
     info: () => ({ name: TRACKS[track].name, mood: TRACKS[track].mood }),
     isPlaying: () => playing,
     tracks: () => TRACKS.slice(0, 7).map(t => ({ name: t.name, mood: t.mood })),
+    volume: () => vol,
+    setVolume: v => { vol = Math.max(0, Math.min(1, v)); if (out && ac) out.gain.setTargetAtTime(0.32 * vol / 0.7, ac.currentTime, 0.05); },
   };
 })();
