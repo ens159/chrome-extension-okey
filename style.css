@@ -1374,3 +1374,27 @@ html.win body { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 0 30px rgba(0, 0, 0
 }
 .howto-pill:hover { color: var(--card-text); background: rgba(127, 127, 127, 0.16); }
 .howto-pill svg { opacity: .8; }
+
+/* =====================================================================
+   GERÇEKÇİ TAŞ: gerçek okey taşı gibi neredeyse keskin köşe (3px), ince bir
+   kenar kalınlığı (2px), düz yüz ve dik, sıkı rakamlar. Daha önceki katmanlı
+   kalın kenar ve yuvarlak yazı oyuncak gibi duruyordu. Animasyonlar aynen kalır.
+   Kurallar tüm grafik/tema katmanlarının üstüne yazılır (:root[data-gfx]).
+   ===================================================================== */
+:root { --r: 3px; --tile-real: inset 0 1px 0 var(--tile-hi), inset 0 -1.5px 0 rgba(0, 0, 0, 0.05), 0 1px 0 var(--tile-edge), 0 2px 0 var(--tile-edge2), 0 2.5px 3px rgba(0, 0, 0, 0.28); }
+#rack { --r: 2.5px; }
+#center .t.mini-t { --r: 1.5px; }
+.t:not(.back) {
+  font-family: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -.04em;
+}
+:root[data-gfx] .t:not(.back) { box-shadow: var(--tile-real); }
+:root[data-gfx] .t.back { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 0 var(--back-edge), 0 2px 0 rgba(0, 0, 0, 0.35), 0 2.5px 3px rgba(0, 0, 0, 0.28); }
+:root[data-gfx] .t.back::before { border-radius: 1.5px; inset: 5px; }
+:root[data-gfx] .t.sel:not(.back) { box-shadow: inset 0 1px 0 var(--tile-hi), 0 1px 0 var(--tile-edge), 0 2px 0 var(--tile-edge2), 0 8px 10px rgba(0, 0, 0, 0.3); }
+:root[data-gfx] .t.win:not(.back) { box-shadow: 0 0 0 1.5px var(--accent), 0 0 9px var(--accent-glow), 0 1px 0 var(--tile-edge), 0 2px 0 var(--tile-edge2), 0 2.5px 3px rgba(0, 0, 0, 0.28); }
+:root[data-gfx] .t.glow { box-shadow: 0 0 0 1.5px var(--turn), 0 0 9px color-mix(in srgb, var(--turn) 45%, transparent), 0 1px 0 var(--tile-edge2), 0 2px 0 rgba(0, 0, 0, 0.3); }
+:root[data-gfx] #center .t.mini-t { box-shadow: inset 0 1px 0 var(--tile-hi), 0 1px 0 var(--tile-edge), 0 1.5px 0 var(--tile-edge2), 0 2px 2px rgba(0, 0, 0, 0.22); }
+:root[data-gfx="low"] .t:not(.back), :root[data-gfx="low"] .t.back { box-shadow: 0 2px 0 var(--tile-edge2); }
+:root[data-gfx="low"] .t.back { box-shadow: 0 2px 0 var(--back-edge); }

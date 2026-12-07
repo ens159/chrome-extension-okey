@@ -5,7 +5,7 @@ const Store = (() => {
   const area = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local ? chrome.storage.local : {
     get(k) {
       const keys = k == null ? Object.keys(localStorage) : [].concat(k), r = {};
-      for (const x of keys) { const v = localStorage.getItem(x); if (v != null) r[x] = JSON.parse(v); }
+      for (const x of keys) { const v = localStorage.getItem(x); if (v == null) continue; try { r[x] = JSON.parse(v); } catch (e) { r[x] = v; } }   // JSON olmayan anahtarlar (okey.lang gibi) listeyi kırmasın
       return Promise.resolve(r);
     },
     set(o) { for (const x in o) localStorage.setItem(x, JSON.stringify(o[x])); return Promise.resolve(); },
