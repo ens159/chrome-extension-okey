@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "Okey",
+  "name": "__MSG_extName__",
   "version": "1.2",
-  "description": "3 bota karşı Okey",
+  "description": "__MSG_extDesc__",
+  "default_locale": "tr",
   "permissions": [
     "storage"
   ],
   "action": {
-    "default_title": "Okey oyna",
+    "default_title": "__MSG_actionTitle__",
     "default_popup": "game.html",
     "default_icon": {
       "16": "icons/icon16.png",
