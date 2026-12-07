@@ -410,7 +410,7 @@ function pageTurn(kind, info = {}) {
     long: [[4, 8, -14, 3, 7], [22, 4, 8, 1, 3], [44, 6, -6, 2, 10], [70, 5, 12, 0, 6], [90, 10, -10, 1, 12], [3, 80, 10, 0, 4], [24, 88, -12, 2, 9], [50, 90, 6, 3, 1], [74, 87, -16, 1, 13], [92, 76, 14, 3, 5]],
   };
   const deco = (TILES[lay] || TILES[{ mirror: 'long', top: 'classic', side: 'short' }[lay]]).filter(([x, y]) => !(x < 34 && y < 26))   // sol üst köşe etiketlere ayrıldı
-    .map(([x, y, r, c, n]) => `<span class="pt-tile" style="left:${x}%;top:${y}%;--r:${r}deg;color:var(--c${c})">${n}<i></i></span>`).join('');
+    .map(([x, y, r, c, n]) => `<span class="pt-tile live m${Math.floor(Math.random() * 4)}" style="left:${x}%;top:${y}%;--r:${r}deg;--fd:${(1.6 + Math.random() * 1.4).toFixed(2)}s;--fdl:${(-Math.random() * 2).toFixed(2)}s;color:var(--c${c})">${n}<i></i></span>`).join('');   // her taş kendi hareketiyle canlı: süzülür, zıplar, döner ya da sallanır
   const q = Math.floor(Math.random() * 6);                                // cümle (0: çay cümlesi)
   const shuffle = [3, 0, 1, 2].map((c, i) => `<span class="pt-tile mini" style="--i:${i};color:var(--c${c})">${[5, 9, 2, 11][i]}<i></i></span>`).join('');
   const TEA = `<svg class="pt-tea" viewBox="-40 -46 80 80" aria-hidden="true"><ellipse cx="0" cy="26" rx="30" ry="7" fill="#c4302b" stroke="#3a1a10" stroke-width="2.4"/>` +
@@ -962,12 +962,12 @@ async function awardLP() {
   Store.addMatch({ t: Date.now(), lv: S.level, len: m.len, place, lp: after - before, after, hands: m.hand, scores: m.scores.slice() });
   render();
 }
-// Üst çubuktaki rütbe rozeti: küçük alanda sade, belirgin kalkan (League.miniBadge) + bu rütbedeki ilerleme
+// Üst çubuktaki rütbe rozeti: simge + bu rütbedeki ilerleme
 let rankShown = -1;
 function renderRank() {
   const b = $('rank-btn'); if (!b) return;
   const k = League.rankOf(LG.lp);
-  if (rankShown !== k) { rankShown = k; b.querySelector('.rb-em').innerHTML = League.miniBadge(k); }
+  if (rankShown !== k) { rankShown = k; b.querySelector('.rb-em').innerHTML = League.emblem(k); }
   b.querySelector('.rb-bar i').style.width = (League.progress(LG.lp) * 100).toFixed(1) + '%';
   b.title = `${League.rankName(k)} · ${LG.lp} LP`;
 }
@@ -1113,6 +1113,7 @@ document.addEventListener('click', e => {
 function showTitle() {
   $('level-chip').textContent = levelName(S.level) + (S.match ? ` · ${I18N.t('len_' + S.match.len)} · ${I18N.t('hand_n', { n: S.match.hand })}` : '');
   $('title').textContent = cur.name; $('title').hidden = false; $('title-input').hidden = true;
+  isDevName(cur.name).then(d => { document.documentElement.dataset.dev = d ? '1' : ''; });   // test modu bayrağı (yeniden açılışta da)
 }
 $('title').onclick = () => {
   const inp = $('title-input'); inp.value = cur.name;
@@ -1121,12 +1122,19 @@ $('title').onclick = () => {
 $('title-input').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); else if (e.key === 'Escape') { e.target.value = cur.name; e.target.blur(); } };
 $('title-input').onblur = e => {
   const v = e.target.value.trim(); if (v && v !== cur.name) { cur.name = v; save(); } showTitle();
-  if (v.toLowerCase() === DEV_NAME && !tut) devSeed();
+  isDevName(v).then(d => { document.documentElement.dataset.dev = d ? '1' : ''; if (d && !tut) devSeed(); });   // test modu: örnek veri + menüde rütbe animasyonu deneme kutusu
 };
 
-// ---- test modu: oyun adı "admin_deneme" yapılınca örnek istatistik/lig verisi yüklenir ve el, okeyi atınca
-// biten duruma getirilir. Okeyi ortaya sürükleyince: kalp atışı → çarpma → OKEY! → maç biter → 1.lik → rütbe atlama.
-const DEV_NAME = 'admin_deneme';
+// ---- test modu: oyun adı gizli test kelimesi yapılınca örnek istatistik/lig verisi yüklenir ve el, okeyi atınca
+// biten duruma getirilir. Okeyi ortaya sürükleyince: çarpma → OKEY! → maç biter → 1.lik → rütbe atlama.
+// Kelime kaynakta düz yazılmaz: yalnızca SHA-256 özeti saklanır, yazılan ad özetlenip karşılaştırılır.
+const DEV_HASH = 'bc976779735884d5b7cec2b06e81e5cb00b1558055a82ee34742da521ddf125c';
+async function isDevName(name) {
+  try {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(name || '').trim().toLowerCase()));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('') === DEV_HASH;
+  } catch (e) { return false; }
+}
 async function devSeed() {
   clearTimeout(timer);
   const deck = Okey.newDeck();
@@ -1493,4 +1501,18 @@ document.querySelectorAll('.lens, .seg, .levels').forEach(glassify);
   if (!Tutorial.seen()) Tutorial.start(ok ? sv.id : null);                 // ilk açılış: dilden sonra rehber, sonunda oyuna geçilir
   else if (ok) openSave(sv); else await newGame(false);
 })();
+// ---- test modu: seçilen rütbenin atlama animasyonunu oynat (lig geçişi olan rütbelerde kapı sahnesi de gelir) ----
+function fillAnimTest() {
+  const s = $('anim-rank'); if (!s) return;
+  const cur = s.value;
+  s.innerHTML = Array.from({ length: League.RANKS.length - 1 }, (_, k) => k + 1)
+    .map(r => `<option value="${r}">${r + 1}. ${League.rankName(r)}${r % 3 === 0 ? ' · ' + I18N.t('league_up') : ''}</option>`).join('');
+  if (cur) s.value = cur;
+}
+if ($('anim-play')) {
+  fillAnimTest();
+  $('anim-play').onclick = () => { const r = +$('anim-rank').value || 1; League.celebrate(r - 1, r); };
+  document.addEventListener('langchange', fillAnimTest);
+}
 })();
+
