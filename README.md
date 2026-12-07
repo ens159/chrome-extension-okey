@@ -41,10 +41,10 @@ LP per match by placement (1st / 2nd / 3rd / 4th): Easy `+10 / +4 / 0 / 0`, Norm
 | --- | --- |
 | Masaya Yeni Oturanlar | Acemi · Yancı · Çırak |
 | Kahvehane Ocağı | Çaycı · Ocakçı · Kahveci |
-| Mahalle Esnafı | Kalfa · Mahalle Bakkalı · Esnaf |
+| Mahalle Esnafı | Kalfa · Bakkal · Esnaf |
 | Taktik ve Kurnazlık | At Hırsızı · Çifte Giden · Tilki |
 
-**Test mode:** rename the game to `admin_deneme` to load sample statistics and league data (1170 LP) and set the hand up so that discarding the okey ends the match in first place, which shows the okey effects, the match result and a rank-up. The values were tuned by simulating 3,700+ bot matches and live in one place: `league.js`.
+**Test mode:** renaming the game to the team's test word loads sample statistics and league data (1170 LP) and sets the hand up so that discarding the okey ends the match in first place, which shows the okey effects, the match result and a rank-up. The values were tuned by simulating 3,700+ bot matches and live in one place: `league.js`.
 
 ## Tech Stack
 

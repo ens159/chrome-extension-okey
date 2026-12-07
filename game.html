@@ -2,7 +2,7 @@
 <html lang="tr"><head><meta charset="utf-8"><title>Okey</title><link rel="stylesheet" href="style.css"></head>
 <body>
 <header id="top-bar">
-  <div class="brand"><span class="logo">7</span><span id="title" data-i18n-title="title_rename" title="Adını değiştirmek için tıkla">Okey</span><input id="title-input" maxlength="28" spellcheck="false" hidden><span id="level-chip" class="chip" data-i18n-title="level_chip" title="Bot zorluğu"></span></div>
+  <div class="brand"><span class="logo">7</span><span id="title" data-i18n-title="title_rename" title="Adını değiştirmek için tıkla">Okey</span><input id="title-input" maxlength="28" spellcheck="false" hidden><span id="level-chip" class="chip" data-i18n-title="level_chip" title="Bot zorluğu"></span><span id="pts-chip" class="pts-chip" hidden><span data-i18n="your_pts">Puanın</span> <b></b></span></div>
   <div class="actions">
     <button id="rank-btn" class="rank-btn" type="button" data-i18n-aria="ladder_title" aria-label="Rütbeler"><span class="rb-em"></span><span class="rb-bar"><i></i></span></button>
     <button id="window-btn" class="btn ghost icon" data-i18n-title="win_title" data-i18n-aria="win_aria" title="Ayrı pencerede aç: başka işle uğraşırken yanda açık kalsın" aria-label="Pencerede aç"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="14" height="14" rx="2"/><path d="M14 3h7v7"/><path d="M21 3l-9 9"/></svg></button>
@@ -29,11 +29,23 @@
 </main>
 <div id="rack"></div>
 <div id="settings" class="scrim" hidden>
-  <aside class="panel" role="dialog" data-i18n-aria="menu" aria-label="Menü">
-    <div class="panel-head"><h2 data-i18n="menu">Menü</h2><button id="close-settings" class="btn ghost icon" data-i18n-aria="close" aria-label="Kapat">✕</button></div>
-    <button id="new-game" class="btn primary wide" data-i18n="new_match">Yeni Maç</button>
-    <button id="stats-btn" type="button" class="menu-item"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V5M19 20v-6"/></svg><span data-i18n="stats">İstatistiklerim</span><svg class="chev" viewBox="0 0 8 12" width="7" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1l5 5-5 5"/></svg></button>
-    <section><h3 data-i18n="theme">Tema</h3>
+  <aside class="panel drawer" role="dialog" data-i18n-aria="menu" aria-label="Menü">
+    <button id="close-settings" class="btn ghost icon drawer-x" data-i18n-aria="close" aria-label="Kapat">✕</button>
+    <div class="pv-stack">
+      <div class="pv pv-main">
+        <button id="new-game" class="btn primary wide" data-i18n="new_match">Yeni Maç</button>
+        <button type="button" id="mc-rank" class="menu-card rank"></button>
+        <div id="mc-match" class="menu-card match" hidden></div>
+        <nav class="menu-list">
+          <button id="stats-btn" type="button" class="menu-item"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V5M19 20v-6"/></svg><span data-i18n="stats">İstatistiklerim</span><svg class="chev" viewBox="0 0 8 12" width="7" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1l5 5-5 5"/></svg></button>
+          <button type="button" class="menu-item" data-page="saves"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><span data-i18n="load_game">Oyun Yükle</span><em id="saves-count" class="mi-badge"></em><svg class="chev" viewBox="0 0 8 12" width="7" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1l5 5-5 5"/></svg></button>
+          <button type="button" class="menu-item" data-page="prefs"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span data-i18n="settings">Ayarlar</span><small id="prefs-sum" class="mi-sum"></small><svg class="chev" viewBox="0 0 8 12" width="7" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1l5 5-5 5"/></svg></button>
+        </nav>
+        <button id="howto-btn" type="button" class="howto-pill"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.5"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3"/><circle cx="8" cy="11.6" r=".4" fill="currentColor"/></svg><span data-i18n="how_to">Nasıl oynanır?</span></button>
+      </div>
+      <div class="pv pv-sub" data-page="prefs">
+        <button type="button" class="pv-back"><svg viewBox="0 0 8 12" width="7" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 1l-5 5 5 5"/></svg><span data-i18n="menu">Menü</span></button>
+        <section><h3 data-i18n="theme">Tema</h3>
       <div class="seg" data-key="theme">
         <button data-v="classic" data-i18n="th_classic">Klasik</button>
         <button data-v="night" data-i18n="th_night">Gece</button>
@@ -41,12 +53,21 @@
         <button data-v="oak" data-i18n="th_oak">Meşe</button>
 
       </div></section>
-    <section><h3 data-i18n="gfx">Grafik</h3>
+        <section><h3 data-i18n="gfx">Grafik</h3>
       <div class="seg" data-key="gfx"><button data-v="low" data-i18n="gfx_low">Düşük</button><button data-v="good" data-i18n="gfx_good">İyi</button><button data-v="high" data-i18n="gfx_high">Çok iyi</button></div></section>
-    <section><h3 data-i18n="language">Dil</h3>
+        <section><h3 data-i18n="sort_btns">Diz düğmeleri</h3>
+          <div class="seg" data-key="tools"><button data-v="on" data-i18n="opt_show">Göster</button><button data-v="off" data-i18n="opt_hide">Gizle</button></div></section>
+        <section class="dev-only"><h3 data-i18n="anim_test">Rütbe animasyonları</h3>
+          <div class="anim-test"><select id="anim-rank"></select><button type="button" id="anim-play" class="btn primary" data-i18n="anim_play">Oynat</button></div></section>
+        <section><h3 data-i18n="language">Dil</h3>
       <div class="lang-pick"><button id="lang-btn" type="button" class="lang-btn" aria-haspopup="listbox" aria-expanded="false"><span id="lang-cur"></span><svg viewBox="0 0 12 8" width="10" height="7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1.5l5 5 5-5"/></svg></button><ul id="lang-list" class="lang-list" role="listbox" hidden><li><button type="button" role="option" data-lang="tr" lang="tr">Türkçe</button></li><li><button type="button" role="option" data-lang="en" lang="en">English</button></li><li><button type="button" role="option" data-lang="fr" lang="fr">Français</button></li><li><button type="button" role="option" data-lang="de" lang="de">Deutsch</button></li><li><button type="button" role="option" data-lang="it" lang="it">Italiano</button></li><li><button type="button" role="option" data-lang="zh" lang="zh">中文</button></li><li><button type="button" role="option" data-lang="ja" lang="ja">日本語</button></li></ul></div></section>
-    <section class="grow"><h3 data-i18n="load_game">Oyun Yükle</h3><ul id="saves"></ul></section>
-    <button id="howto-btn" type="button" class="howto-pill"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.5"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3"/><circle cx="8" cy="11.6" r=".4" fill="currentColor"/></svg><span data-i18n="how_to">Nasıl oynanır?</span></button>
+      </div>
+      <div class="pv pv-sub" data-page="saves">
+        <button type="button" class="pv-back"><svg viewBox="0 0 8 12" width="7" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 1l-5 5 5 5"/></svg><span data-i18n="menu">Menü</span></button>
+        <h3 data-i18n="load_game">Oyun Yükle</h3>
+        <ul id="saves"></ul>
+      </div>
+    </div>
   </aside>
 </div>
 <div id="level-pick" class="overlay modal" hidden>
