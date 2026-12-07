@@ -103,7 +103,32 @@ function pickBots() {
   for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
   return ids.slice(0, 3);
 }
-const who = p => CHARS[(S.bots && S.bots[p - 1]) ?? p - 1];
+// ---- karakterler dile göre: her dilde aynı tipte (yaş, cinsiyet, görünüm) ama o kültüre uygun isim ----
+// Sıra CHARS ile aynı: Kemal, Nermin, Rıza, Ayşe, Mehmet, Zeynep, Hüseyin, Elif, Cemal, Fatma, Osman, Selin, Bayram, Derya, Tarık
+const NAMES = {
+  en: ['Frank', 'Margaret', 'Walter', 'Emily', 'James', 'Sophie', 'George', 'Grace', 'Kyle', 'Dorothy', 'Harold', 'Chloe', 'Bill', 'Lucy', 'Daniel'],
+  fr: ['Gérard', 'Monique', 'Marcel', 'Camille', 'Julien', 'Léa', 'René', 'Chloé', 'Kevin', 'Simone', 'Albert', 'Manon', 'Bernard', 'Amélie', 'Thomas'],
+  de: ['Günter', 'Ingrid', 'Helmut', 'Lena', 'Lukas', 'Sophie', 'Klaus', 'Mia', 'Jonas', 'Erika', 'Horst', 'Hannah', 'Dieter', 'Anna', 'Felix'],
+  it: ['Giuseppe', 'Rosa', 'Franco', 'Giulia', 'Marco', 'Chiara', 'Aldo', 'Sofia', 'Luca', 'Lucia', 'Vittorio', 'Alessia', 'Enzo', 'Martina', 'Matteo'],
+  zh: ['建国', '秀英', '德华', '小美', '志强', '婷婷', '国庆', '丽娜', '浩然', '桂兰', '福生', '欣怡', '大海', '雪梅', '子轩'],
+  ja: ['健二', '和子', '茂', '美咲', '翔太', '結衣', '清', '葵', '蓮', '千代', '正男', '七海', '勝', '花子', '大翔'],
+};
+const GREYS = ['#7b7b7b', '#d7d2c8', '#e4e0d8', '#c9c3b8'];
+const EAST_SKIN = ['#f6d7bb', '#f2cfae', '#eac3a0'], EAST_HAIR = ['#1f1a17', '#2b2320', '#3a2a22'];
+function localChar(i) {
+  const c = { ...CHARS[i] }, L = I18N.lang();
+  if (L === 'tr') return c;
+  if (NAMES[L]) c.name = NAMES[L][i];
+  // başörtüsü Türkçe dışında: genç kadın uzun saçlı, yaşlı kadın topuzlu ve kır saçlı
+  if (c.hair === 'scarf') { if (c.glasses) { c.hair = 'bun'; c.hc = '#cfc9c0'; } else { c.hair = 'long'; c.hc = '#7a4a2a'; } }
+  if (L === 'zh' || L === 'ja') {                                         // Doğu Asya ten ve saç tonları (kır saçlar kalır)
+    c.skin = EAST_SKIN[i % 3];
+    if (!GREYS.includes(c.hc) && c.hc !== '#cfc9c0' && !['cap', 'beanie'].includes(c.hair)) c.hc = EAST_HAIR[i % 3];
+    if (c.fc && !GREYS.includes(c.fc)) c.fc = EAST_HAIR[(i + 1) % 3];
+  }
+  return c;
+}
+const who = p => localChar((S.bots && S.bots[p - 1]) ?? p - 1);
 // Ruh hali: 'happy' (güler), 'wink' (göz kırpar), 'sad' (üzülür), 'mad' (sinirlenir). ms=0: yeni oyuna kadar kalır.
 const mood = [null, null, null, null], moodTmr = [];
 function setMood(p, m, ms = 1800) {
@@ -114,7 +139,7 @@ function setMood(p, m, ms = 1800) {
 }
 function applyMood(p) {
   const av = document.querySelector(`#${SEATS[p]} .avatar`); if (!av) return;
-  av.classList.remove('happy', 'wink', 'mad', 'sad');
+  av.classList.remove('happy', 'wink', 'mad', 'sad', 'bored');
   if (mood[p]) { void av.offsetWidth; av.classList.add(mood[p]); }        // aynı ifade tekrar gelirse animasyon yeniden oynasın
 }
 function resetMoods() { for (let p = 1; p < 4; p++) { mood[p] = null; misses[p] = 0; clearTimeout(moodTmr[p]); applyMood(p); } }
@@ -152,11 +177,37 @@ setInterval(() => {                                                       // ka�
 //  istediği taş üst üste 3 kez gelmezse: kızar
 const misses = [0, 0, 0, 0];
 function react(p, gain, fromFloor) {
-  if (gain >= 2 || (gain >= 1 && Okey.bestValue(S.hands[p], S.okey) >= 12)) { misses[p] = 0; setMood(p, 'happy', 2000); return; }
+  if (gain >= 2 || (gain >= 1 && Okey.bestValue(S.hands[p], S.okey) >= 12)) { misses[p] = 0; setMood(p, 'happy', 2000); say(p, 'happy', 0.5); return; }
   if (gain >= 1) { misses[p] = 0; if (fromFloor || Math.random() < 0.4) setMood(p, 'wink', 1300); return; }
-  if (++misses[p] >= 3) { misses[p] = 0; setMood(p, 'mad', 2200); return; }
-  if (Math.random() < 0.45) setMood(p, 'sad', 1800);
+  if (++misses[p] >= 3) { misses[p] = 0; setMood(p, 'mad', 2200); say(p, 'mad', 0.7); return; }
+  if (Math.random() < 0.45) { setMood(p, 'sad', 1800); say(p, 'sad', 0.35); }
 }
+// Konuşma balonu: duygunun yanında kısa bir cümle, masaya doğru. chance: söyleme olasılığı (her tepkide konuşmasın)
+const sayTmr = [];
+function say(p, mood, chance = 1) {
+  if (!p || Math.random() > chance) return;
+  const b = document.querySelector(`#${SEATS[p]} .bubble`); if (!b) return;
+  b.textContent = I18N.t(`say_${mood}_${Math.floor(Math.random() * 3)}`);
+  b.className = `bubble ${mood}`; void b.offsetWidth; b.classList.add('show');
+  clearTimeout(sayTmr[p]); sayTmr[p] = setTimeout(() => b.classList.remove('show'), 1900);
+}
+// ---- sabırsızlık: sıra sendeyken hiçbir şey yapmadan beklersen botlar önce sıkılır, sonra sitem eder ----
+// Süre, sıranın sana geçtiği andan ya da son hareketinden (tıklama, sürükleme, tuş) sayılır;
+// taş dizerken kimse söylenmez. 6 sn: biri sıkılır · 12 sn: biri sitem eder · 20 sn: herkes kızar · sonra 15 sn'de bir söylenirler.
+let turnAt = 0, lastAct = 0, nagStep = 0;
+const busy = () => ['level-pick', 'settings', 'lang-first'].some(id => { const e = document.getElementById(id); return e && !e.hidden; });
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { lastAct = Date.now(); }, true));
+function nagReset() { turnAt = lastAct = Date.now(); nagStep = 0; }
+setInterval(() => {
+  if (!S || S.over || S.turn !== 0 || document.hidden || busy()) return;
+  const idle = (Date.now() - Math.max(turnAt, lastAct)) / 1000;
+  if (idle < 6) { nagStep = 0; return; }
+  const bot = () => 1 + Math.floor(Math.random() * 3);
+  if (nagStep === 0) { nagStep = 1; setMood(bot(), 'bored', 3000); }
+  else if (nagStep === 1 && idle >= 12) { nagStep = 2; const p = bot(); setMood(p, 'bored', 3200); say(p, 'wait'); }
+  else if (nagStep === 2 && idle >= 20) { nagStep = 3; for (let p = 1; p < 4; p++) setMood(p, p === 2 ? 'bored' : 'mad', 3000); say(bot(), 'wait'); }
+  else if (nagStep >= 3 && idle >= 20 + (nagStep - 2) * 15) { nagStep++; const p = bot(); setMood(p, Math.random() < 0.5 ? 'mad' : 'bored', 2800); say(p, 'wait'); }
+}, 1000);
 // Boşta: arada bir biri gülümser ya da göz kırpar
 setInterval(() => {
   if (!S || S.over || document.hidden || gfx() === 'low' || Math.random() > 0.35) return;
@@ -254,6 +305,7 @@ function openSave(sv) {
 function save() { return cur ? Store.put({ ...cur, updated: Date.now(), state: S }) : Promise.resolve(); }
 function next() {
   clearTimeout(timer); render(); anim = null; animFin = false; save();
+  if (S.turn === 0) nagReset();                                           // sabırsızlık sayacı sıranın başından başlar
   if (!S.over && S.turn !== 0) timer = setTimeout(botPlay, 750 + Math.random() * 650);   // düşünme süresi her hamlede biraz farklı
 }
 function refresh() { render(); save(); }                                  // bot zamanlayıcısına dokunmadan çiz + kaydet
@@ -381,10 +433,10 @@ function humanDrawDeck(at, dropped) {
   if (typeof Sound !== 'undefined') Sound.playDraw();
 }
 function humanTakeDiscard(at, dropped) {
-  const src = document.querySelector('#d3 .t') || $('d3');
+  const src = document.querySelector('#d3 .t.top') || $('d3');
   const fromRect = src ? src.getBoundingClientRect() : null;
   takeDiscard(0, at);
-  setMood(3, 'mad');                                                      // taşını kaptın
+  setMood(3, 'mad'); say(3, 'mad', 0.4);                                  // taşını kaptın
   const drawn = last(S.hands[0]);
   next();
   if (drawn) animateTileIn(drawn.id, dropped || fromRect);
@@ -398,7 +450,7 @@ function humanDiscard(idx, from) {                                         // fr
   sel = null;
   if (!discard(0, idx)) return false;
   next();
-  const dEl = document.querySelector('#d0 .t');
+  const dEl = document.querySelector('#d0 .t.top');
   flip(dEl, fromRect, { dur: 340 }); land(dEl, 320);
   if (typeof Sound !== 'undefined') Sound.playDiscard();
   return true;
@@ -419,6 +471,7 @@ function botPlay() {
   if (Okey.canWin(h.filter((_, k) => k !== i), S.okey)) {
     finish(p, i);
     for (let q = 1; q < 4; q++) setMood(q, q === p ? 'happy' : 'mad', 0);   // kazanan güler, diğerleri sinirlenir
+    say(p, 'happy');
   } else discard(p, i);   // bot eli bitirince son taşı ortaya atar
   if (typeof Sound !== 'undefined') Sound.playDiscard();
   next();
@@ -438,7 +491,7 @@ function render() {
     const c = who(p), seat = $(id);
     if (seat.dataset.ch !== c.name) {                                       // avatarı yalnızca karakter değişince yeniden çiz (göz kırpma animasyonu kesilmesin)
       seat.dataset.ch = c.name;
-      seat.innerHTML = `<div class="avatar a${p}">${faceSVG(c, p)}</div><div class="plate"><b></b><small></small></div>`;
+      seat.innerHTML = `<div class="avatar a${p}">${faceSVG(c, p)}</div><div class="plate"><b></b><small></small></div><div class="bubble" aria-live="polite"></div>`;
       applyMood(p);
     }
     seat.querySelector('.plate b').textContent = c.name;
@@ -450,7 +503,9 @@ function render() {
   const layers = Math.min(3, Math.ceil(S.deck.length / 18)) - 1;          // en çok 3 kat, kısa yığın
   let under = ''; for (let k = layers; k >= 1; k--) under += `<div class="t back" style="transform:translate(${k * 0.8}px, ${-k * 1.6}px)"></div>`;
   $('center').innerHTML =
-    `<div class="felt">` +
+    `<div class="felt"${S.over ? '' : ` data-turn="${S.turn}"`}><i class="edge e0"></i><i class="edge e1"></i><i class="edge e2"></i><i class="edge e3"></i>` +
+      // son atılanlar: köşedeki taştan önceki 4 taş, keçenin o oyuncuya bakan kenarında (kim ne attı bir bakışta)
+      [0, 1, 2, 3].map(p => `<div class="trail tr${p}">${S.discards[p].slice(-5, -1).map(t => tileHTML(t, '', 'mini-t')).join('')}</div>`).join('') +
       `<div class="pile"><div class="stack">${S.deck.length ? `${under}<div class="t back${canDraw ? ' glow' : ''}" id="deck"${canDraw ? ' data-k="deck" data-id="0"' : ''}></div><span class="count">${S.deck.length}</span>` : '<div class="dz"></div>'}</div><span class="label">${I18N.t('deck_label')}</span></div>` +
       `<div class="pile ind" title="${I18N.t('ind_tip')}">${tileHTML(S.ind)}<span class="label">${I18N.t('okey_label')}: <b style="color:var(--c${S.okey.c})">${S.okey.n}</b></span></div>` +
       (fin ? `<div class="pile">${tileHTML(fin, '', animFin ? 'fly' : '', `--fx:${FIN[S.winner][0]}px;--fy:${FIN[S.winner][1]}px`)}<span class="label">${I18N.t('finish_label')}</span></div>` : '') +
@@ -458,7 +513,7 @@ function render() {
     `</div>`;
   for (let p = 0; p < 4; p++) {
     const d = last(S.discards[p]), can = canDraw && p === 3;
-    $('d' + p).innerHTML = d ? tileHTML(d, can ? 'disc' : '', (can ? 'glow ' : '') + (anim === p ? 'fly' : ''), `--fx:${FLY[p][0]}px;--fy:${FLY[p][1]}px`) : '';
+    $('d' + p).innerHTML = d ? tileHTML(d, can ? 'disc' : '', 'top ' + (can ? 'glow ' : '') + (anim === p ? 'fly' : ''), `--fx:${FLY[p][0]}px;--fy:${FLY[p][1]}px`) : '';
   }
   $('d0').classList.toggle('on', canDisc);
   let r = '';
@@ -519,7 +574,7 @@ document.addEventListener('pointermove', e => {
     if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4) return;   // küçük titreme tıklama sayılsın
     drag.live = true;
     const f = drag.el.cloneNode(true);
-    f.removeAttribute('id'); f.classList.remove('sel', 'glow'); f.classList.add('floating');
+    f.removeAttribute('id'); f.classList.remove('sel', 'glow', 'land', 'fly'); f.classList.add('floating');   // kopya eski animasyonları taşımasın
     f.style.setProperty('--tw', '34px'); f.style.setProperty('--th', '47px'); f.style.setProperty('--r', '5px');
     if (drag.k !== 'rack') { const k = 34 * zoom / drag.w; drag.gx *= k; drag.gy *= k; }   // masadaki taş ıstaka boyuna küçülür
     document.body.appendChild(f); drag.float = f;
@@ -617,7 +672,7 @@ document.addEventListener('click', e => {
   if (S.turn !== 0) return;
   if (S.phase === 'draw') {                                               // tek tık: çekme kısayolu
     if (e.target.closest('#deck')) { humanDrawDeck(); }
-    else if (e.target.closest('#d3 .t')) { humanTakeDiscard(); }
+    else if (e.target.closest('#d3 .t.top')) { humanTakeDiscard(); }
   } else if (sel != null && e.target.closest('#d0')) {                    // seçili taşı at
     humanDiscard(S.hands[0].findIndex(t => t.id === sel));
   }
@@ -720,6 +775,11 @@ async function popOut() {
 }
 function fit() {                                                          // masayı pencereye sığdır
   zoom = Math.min(innerWidth / 760, innerHeight / 590);
+  // geniş ya da uzun pencerede yanlarda boş bant kalmasın: masa pencerenin oranına uzar
+  // (en çok %40 daha geniş, %25 daha uzun; daha ötesi ahşap zeminle dolar)
+  const w = Math.min(innerWidth / zoom, 760 * 1.4), h = Math.min(innerHeight / zoom, 590 * 1.25);
+  document.body.style.width = `${w}px`;
+  document.body.style.height = `${h}px`;
   document.body.style.zoom = zoom;
 }
 if (WIN) { document.documentElement.classList.add('win'); fit(); addEventListener('resize', fit); }

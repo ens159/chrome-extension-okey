@@ -1106,7 +1106,141 @@ body {
 .lang-grid button:last-child:nth-child(odd) { grid-column: 1 / -1; }     /* 7. dil tek başına ortada değil, tam satır */
 
 /* ---- taşı al / bırak: yaylı büyüme, inişte yassılıp toparlanma ---- */
-@keyframes pickup { 0% { transform: scale(1) rotate(0deg); } 55% { transform: scale(1.15) rotate(var(--rot, -2deg)); } 100% { transform: scale(1.08) rotate(var(--rot, -2deg)); } }
-.t.floating { animation: pickup .22s cubic-bezier(.34, 1.36, .64, 1); }
-.t.land { transform-origin: 50% 100%; animation: land .34s cubic-bezier(.22, 1, .36, 1); }
-@keyframes land { 0% { transform: scale(1.07, .9); } 40% { transform: scale(.97, 1.04) translateY(-1.5px); } 70% { transform: scale(1.01, .99); } 100% { transform: none; } }
+/* tutma: tek, yumuşak büyüme (taşma yok: ikinci bir zıplama gibi okunuyordu) */
+@keyframes pickup { from { transform: scale(1) rotate(0deg); } }
+.t.floating { animation: pickup .15s cubic-bezier(.22, 1, .36, 1); }
+.t.land { transform-origin: 50% 100%; animation: land .24s cubic-bezier(.22, 1, .36, 1); }
+@keyframes land { 0% { transform: scale(1.05, .93); } 100% { transform: none; } }   /* iniş: tek yassılma, geri sekme yok */
+
+.dz .t.top { position: relative; z-index: 1; }
+
+/* ---- keçe ortanın tamamını kaplar; her oyuncunun son atılanları kendi kenarında ---- */
+#center { align-items: stretch; }
+#center .felt { width: 100%; }
+.trail { position: absolute; display: flex; gap: 3px; pointer-events: none; }
+#center .t.mini-t { --tw: 20px; --th: 28px; --r: 3px; gap: 1px; font-size: 12px; cursor: default; box-shadow: inset 0 1px 0 var(--tile-hi), 0 1px 0 var(--tile-edge), 0 2px 0 var(--tile-edge2), 0 2px 4px rgba(0, 0, 0, 0.25); }
+#center .t.mini-t i { width: 3px; height: 3px; }
+#center .t.mini-t.ok::after { top: 2px; right: 2px; width: 4px; height: 4px; }
+:root[data-theme="oak"] #center .t.mini-t { padding-top: 3px; gap: 2px; }
+:root[data-theme="oak"] #center .t.mini-t i { width: 10px; height: 6px; }
+/* en yeni taş köşedeki atma yerine en yakın uçta */
+.tr2 { top: 14px; left: 18px; flex-direction: row-reverse; }              /* üst oyuncu: atma yeri sol üstte */
+.tr1 { top: 14px; right: 14px; flex-direction: column-reverse; }          /* sağ oyuncu: atma yeri sağ üstte */
+.tr3 { bottom: 14px; left: 14px; flex-direction: column; }                /* sol oyuncu: atma yeri sol altta */
+.tr0 { bottom: 14px; right: 44px; }                                       /* sen: atma yerin sağ altta */
+
+/* ---- sıra göstergesi: keçenin sırası gelen oyuncuya bakan kenarı ışır ---- */
+.felt .edge { position: absolute; border-radius: 999px; background: var(--accent); box-shadow: 0 0 12px var(--accent-glow), 0 0 4px var(--accent); opacity: 0; pointer-events: none; }
+.felt .e0, .felt .e2 { left: 50%; width: 64px; height: 3px; margin-left: -32px; }
+.felt .e1, .felt .e3 { top: 50%; width: 3px; height: 48px; margin-top: -24px; }
+.felt .e0 { bottom: -1.5px; }
+.felt .e2 { top: -1.5px; }
+.felt .e1 { right: -1.5px; }
+.felt .e3 { left: -1.5px; }
+.felt[data-turn="0"] .e0, .felt[data-turn="1"] .e1, .felt[data-turn="2"] .e2, .felt[data-turn="3"] .e3 { opacity: 1; animation: edge-in .35s cubic-bezier(.22, 1, .36, 1); }
+@keyframes edge-in { from { opacity: 0; transform: scale(.4); } }
+
+/* ---- konuşma balonları: karakterden masaya doğru ---- */
+.bubble {
+  position: absolute;
+  z-index: 3;
+  max-width: 130px;
+  padding: 5px 9px;
+  border-radius: 12px;
+  background: var(--tile-grad);
+  color: var(--c2);
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 var(--tile-hi), 0 1px 0 var(--tile-edge), 0 2px 0 var(--tile-edge2), 0 6px 14px rgba(0, 0, 0, 0.3);
+  opacity: 0;
+  transform: scale(.6);
+  pointer-events: none;
+  transition: opacity .2s cubic-bezier(.22, 1, .36, 1), transform .3s cubic-bezier(.34, 1.4, .64, 1);
+}
+.bubble.show { opacity: 1; transform: none; }
+.bubble::after { content: ""; position: absolute; width: 9px; height: 9px; background: inherit; transform: rotate(45deg); }
+.bubble.mad { color: #b3261e; }
+#top .bubble { top: calc(100% + 6px); left: 50%; translate: -50% 0; transform-origin: 50% 0; }
+#top .bubble::after { top: -4px; left: calc(50% - 4.5px); }
+#left .bubble { left: calc(100% + 4px); top: 14px; transform-origin: 0 50%; }
+#left .bubble::after { left: -4px; top: calc(50% - 4.5px); }
+#right .bubble { right: calc(100% + 4px); top: 14px; transform-origin: 100% 50%; }
+#right .bubble::after { right: -4px; top: calc(50% - 4.5px); }
+:root[data-gfx="low"] .bubble { transition: none; }
+
+/* ayrı pencere / sekme: masanın da ötesinde kalan alan ahşapla dolsun, boş bant görünmesin */
+html.win { background: var(--grain), linear-gradient(180deg, var(--rack-mid) 0%, var(--rack-ledge) 100%); background-size: 760px 200px, auto; }
+html.win body { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 0 30px rgba(0, 0, 0, 0.35); }
+
+/* "Sıra sende": koyu zemin üstünde vurgu rengi yazı (açık sarı üstüne koyu yazı her temada okunmuyordu) */
+.turn-pill.hot, :root .turn-pill.hot {
+  color: var(--accent);
+  background: rgba(14, 10, 6, 0.78);
+  box-shadow: 0 0 0 1.5px var(--accent), 0 3px 8px rgba(0, 0, 0, 0.35);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: .02em;
+  text-shadow: none;
+}
+
+/* destede kalan sayı: rozet değil, destenin tam ortasında */
+.stack .count, :root[data-theme="light"] .stack .count {
+  left: 50%;
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.96);
+  font-size: 18px;
+  font-weight: 900;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+/* =====================================================================
+   RENK: iki ayrı görev, iki ayrı renk.
+   --accent: seçim, sırası gelen bot, odak (temanın sıcak vurgusu).
+   --turn:   yalnızca SENİN hamlen. Çuhanın tamamlayıcısına yakın seçildi ki
+             çuhadan ve vurgudan ayrışsın: yeşil çuhada turuncu, mavi çuhada
+             mercan, adaçayında yanık turuncu. Yazı kontrastı her temada ≥ 5:1.
+   Sarı taş rakamları büyük kalın yazı eşiği olan 3:1'in üstüne çekildi.
+   ===================================================================== */
+:root { --turn: #ff8a3d; --turn-ink: #1b0f05; --turn-ring: rgba(0, 0, 0, 0.35); --c0: #b47200; }
+:root[data-theme="night"] { --turn: #ff9e6b; --turn-ink: #1b0f05; }
+:root[data-theme="light"] { --turn: #c2410c; --turn-ink: #ffffff; --turn-ring: rgba(0, 0, 0, 0.15); --accent: #955a00; --accent-glow: rgba(149, 90, 0, 0.22); }
+:root[data-theme="oak"] { --turn: #ff7849; --turn-ink: #1a0d06; --turn-ring: rgba(6, 22, 46, 0.6); --c0: #cf7f00; }
+
+/* "Sıra sende" hapı: dolu hamle rengi, koyu yazı, çuhadan ayıran ince koyu halka */
+.turn-pill.hot, :root .turn-pill.hot {
+  color: var(--turn-ink);
+  background: var(--turn);
+  box-shadow: 0 0 0 1.5px var(--turn-ring), 0 3px 10px color-mix(in srgb, var(--turn) 45%, transparent);
+}
+/* senin sıran olduğunu gösteren diğer işaretler de aynı renkte */
+.felt[data-turn="0"] .e0 { background: var(--turn); box-shadow: 0 0 12px color-mix(in srgb, var(--turn) 55%, transparent), 0 0 4px var(--turn); }
+.dz.mine.on { color: var(--turn); box-shadow: var(--well-in), inset 0 0 0 2px var(--turn), 0 0 18px color-mix(in srgb, var(--turn) 40%, transparent); }
+.dz.mine.on:empty::before { border-color: color-mix(in srgb, var(--turn) 55%, transparent); }
+#hint span.go { color: var(--turn); }
+:root[data-theme="light"] #hint span.go { color: #a8370a; }
+.t.glow { box-shadow: 0 0 0 2px var(--turn), 0 0 10px color-mix(in srgb, var(--turn) 45%, transparent), 0 3px 0 rgba(0, 0, 0, 0.3); }
+
+/* sıkılmış: gözler yarı kapalı, ağız düz, kaşlar hafif düşük, yavaşça bir yana yatar (esner gibi) */
+.seat .avatar.bored .el, .seat .avatar.bored .er { transform: scaleY(.42) translateY(.7px); }
+.seat .avatar.bored .m-n { transform: scale(.75, .4); }
+.seat .avatar.bored .bl, .seat .avatar.bored .br { transform: translateY(.9px); }
+.seat .avatar.bored { animation: yawn 2.4s var(--ease-soft); }
+@keyframes yawn { 0% { transform: none; } 35% { transform: rotate(-6deg) translateY(1px); } 65% { transform: rotate(-4deg) translateY(1px); } 100% { transform: none; } }
+.bubble.wait { color: #8a4b00; }
+@media (prefers-reduced-motion: reduce) { .seat .avatar.bored { animation: none !important; } }
+
+/* destenin üstüne gelince sayı da taşla birlikte kalkar */
+.stack .count { transition: transform .18s cubic-bezier(.22, 1, .36, 1); }
+.stack:has(#deck[data-k]:hover) .count { transform: translate(-50%, calc(-50% - 2px)); }
