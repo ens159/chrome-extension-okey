@@ -39,14 +39,27 @@ function faceSVG(c, seat) {
   const H = c.hc, D = shade(H, 0.72), HL = shade(H, 1.6), sk = c.skin, skD = shade(sk, 0.86), skL = shade(sk, 1.06), sc = c.hair === 'scarf';
   const fem = !!(c.lips || c.earring || sc || c.hair === 'bun' || c.hair === 'long');
   const shirt = c.shirt || shade(c.bg, 0.55), id = `s${seat}`;
-  const defs = `<defs><clipPath id="fc${seat}"><circle cx="24" cy="24" r="23"/></clipPath>` +
+  const defs = `<defs><clipPath id="fc${seat}"><circle cx="24" cy="24" r="23"/></clipPath><clipPath id="sh${seat}"><path d="M5 50 C6.5 41.5 13.5 38 24 38 C34.5 38 41.5 41.5 43 50 Z"/></clipPath>` +
     `<radialGradient id="bg${id}" cx=".5" cy=".35" r=".75"><stop offset="0" stop-color="${shade(c.bg, 1.18)}"/><stop offset="1" stop-color="${shade(c.bg, 0.82)}"/></radialGradient>` +
     `<radialGradient id="sk${id}" cx=".42" cy=".36" r=".8"><stop offset="0" stop-color="${skL}"/><stop offset=".7" stop-color="${sk}"/><stop offset="1" stop-color="${skD}"/></radialGradient></defs>`;
   const SK = `url(#sk${id})`;
   let back = '', front = '', facial = '', specs = '', extra = '';
   // gövde: omuzlar + yaka
-  const body = `<path d="M5 50 C6.5 41.5 13.5 38 24 38 C34.5 38 41.5 41.5 43 50 Z" fill="${shirt}" ${OUT}/>` +
-    `<path d="M19 38.6 L24 44 L29 38.6" fill="none" ${IN}/><path d="M20.5 36 h7 v3 q-3.5 2.5 -7 0 Z" fill="${skD}"/>`;
+  // gövde: gömlek + (varsa) desen, yaka türü ve boyun aksesuarı. c.acc: kültüre göre aksesuar listesi (localChar)
+  const acc = c.acc || [], has = a => acc.includes(a);
+  const SHIRT = 'M5 50 C6.5 41.5 13.5 38 24 38 C34.5 38 41.5 41.5 43 50 Z';
+  let pattern = '';
+  if (has('stripes')) pattern = `<g clip-path="url(#sh${seat})" stroke="#f4f1ea" stroke-width="1.6">${[41, 44.2, 47.4].map(y => `<path d="M4 ${y} H44"/>`).join('')}</g>`;
+  if (has('check')) pattern = `<g clip-path="url(#sh${seat})" stroke="#fff" stroke-width=".9" opacity=".45">${[12, 17, 22, 27, 32, 37].map(x => `<path d="M${x} 36 V50"/>`).join('')}${[41.5, 45.5].map(y => `<path d="M4 ${y} H44"/>`).join('')}</g>`;
+  let collar = `<path d="M19 38.6 L24 44 L29 38.6" fill="none" ${IN}/>`;
+  if (has('mandarin')) collar = `<path d="M19.6 38.2 Q24 40.2 28.4 38.2 L28.4 40.6 Q24 42.6 19.6 40.6 Z" fill="${shade(shirt, 0.8)}" ${IN}/><circle cx="24" cy="44.4" r=".9" fill="${shade(shirt, 1.5)}"/><circle cx="24" cy="47.4" r=".9" fill="${shade(shirt, 1.5)}"/>`;
+  if (has('kimono')) collar = `<path d="M17.5 38.8 L25.5 50 L22.2 50 L16 40.4 Z" fill="#f4efe4" ${IN}/><path d="M30.5 38.8 L22.5 50 L25.8 50 L32 40.4 Z" fill="#f4efe4" ${IN}/><path d="M14 46.8 H34" stroke="${shade(shirt, 0.6)}" stroke-width="2.4"/>`;
+  let neck = '';
+  if (has('tie')) neck = `<path d="M22.9 39.4 H25.1 L25.7 41.2 L24 47.6 L22.3 41.2 Z" fill="#7a2230" ${IN} stroke-width="1"/>`;
+  if (has('pearls')) neck = [16.5, 18.8, 21.2, 23.6, 26, 28.4, 30.8].map((x, k) => `<circle cx="${x + 0.4}" cy="${39.6 + Math.abs(k - 3) * -0.45 + 1.4}" r="1.05" fill="#fbf8f2" stroke="#b9b1a3" stroke-width=".4"/>`).join('');
+  if (has('scarf')) neck = `<path d="M18.2 37.4 Q24 41.4 29.8 37.4 L29.4 40.2 Q24 43.6 18.6 40.2 Z" fill="${c.scarfc || '#c8303a'}" ${IN}/><path d="M25.5 40.8 l2.2 5.4 l-2.6 .6 Z" fill="${c.scarfc || '#c8303a'}" ${IN} stroke-width="1"/>`;
+  const body = `<path d="${SHIRT}" fill="${shirt}" ${OUT}/>${pattern}` +
+    `${collar}<path d="M20.5 36 h7 v3 q-3.5 2.5 -7 0 Z" fill="${skD}"/>${neck}`;
   if (c.hair === 'bun' || c.hair === 'long') back += `<path d="M9.5 36 C7.5 16 15 10.5 24 10.5 C33 10.5 40.5 16 38.5 36 C38 41 35 42 33 41 L15 41 C13 42 10 41 9.5 36 Z" fill="${H}" ${OUT}/>`;
   if (c.hair === 'bun') back += `<circle cx="24" cy="8.3" r="5.2" fill="${H}" ${OUT}/><path d="M21.5 6.5 q2.5 -1.8 5 0" fill="none" stroke="${HL}" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>`;
   if (c.hair === 'curly') back += [[12, 22], [14, 15], [19.5, 10.5], [28.5, 10.5], [34, 15], [36, 22]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="${H}" ${OUT}/>`).join('');
@@ -64,6 +77,10 @@ function faceSVG(c, seat) {
   if (c.hair === 'cap') front += `<path d="M10.5 22 C10.5 12.5 17 9.5 25 9.5 C33 9.5 37.8 13.5 37.8 20.5 L37.8 22 Z" fill="${H}" ${OUT}/><path d="M24.5 9.6 v11.5" fill="none" ${IN} opacity=".5"/><path d="M8 22.2 Q24 17.5 40 22.2 Q38.5 25 24 24 Q9.5 25 8 22.2 Z" fill="${D}" ${OUT}/>` + shine('M14 15 q5 -3.5 10 -3.6');
   if (c.hair === 'beanie') front += `<circle cx="24" cy="6.5" r="3.6" fill="#f4f1ea" ${OUT}/><path d="M10.5 21 C10.5 11 17 8 24 8 C31 8 37.5 11 37.5 21 Z" fill="${H}" ${OUT}/><path d="M15 19 v-6 M19.5 19 v-8 M24 19 v-9 M28.5 19 v-8 M33 19 v-6" fill="none" stroke="${D}" stroke-width="1.2" opacity=".6"/><rect x="9.5" y="18" width="29" height="5.5" rx="2.5" fill="${D}" ${OUT}/>`;
   if (sc) front += `<path d="M12.5 24 C13 16 18 13 24 13 C30 13 35 16 35.5 24 C33 19 29 17 24 17 C19 17 15 19 12.5 24 Z" fill="${D}"/><circle cx="16" cy="10.5" r="1.4" fill="#fff" opacity=".75"/><circle cx="31" cy="11" r="1.4" fill="#fff" opacity=".75"/><circle cx="23.5" cy="9" r="1.1" fill="#fff" opacity=".6"/>`;
+  if (has('beret')) front += `<g transform="rotate(-10 22 12)"><ellipse cx="22" cy="12.2" rx="12.5" ry="4.8" fill="${c.beretc || '#2b3446'}" ${OUT}/><path d="M22 7.4 v-2.2" fill="none" ${IN}/></g>`;
+  if (has('hairpin')) front += `<path d="M29.5 3.5 L18.5 12" stroke="#c9952f" stroke-width="1.5" stroke-linecap="round"/><circle cx="29.8" cy="3.3" r="1.7" fill="#d8352a" ${IN} stroke-width=".8"/><path d="M30.5 5 l1.4 3.2 M29.2 5.2 l.2 3.4" stroke="#d8352a" stroke-width=".9" stroke-linecap="round"/>`;
+  if (has('clip')) front += `<rect x="29" y="15.2" width="5.6" height="2.2" rx="1.1" fill="#ef7aa8" ${IN} stroke-width=".8" transform="rotate(-24 31.8 16.3)"/>`;
+  if (has('shades')) front += `<path d="M14.5 13.6 Q24 10.2 33.5 13.6" fill="none" ${IN}/><ellipse cx="18.6" cy="13.4" rx="3.4" ry="2.2" fill="#24201c" ${IN} stroke-width="1"/><ellipse cx="29.4" cy="13.4" rx="3.4" ry="2.2" fill="#24201c" ${IN} stroke-width="1"/><path d="M17 12.6 l1.6 -.6 M27.8 12.6 l1.6 -.6" stroke="#fff" stroke-width=".8" opacity=".6"/>`;
   const F = c.fc || H;
   if (c.face === 'beard') facial = `<path d="M11.4 29.5 C12 38.5 18 42 24 42 C30 42 36 38.5 36.6 29.5 C33 33.4 30 34.4 24 34.4 C18 34.4 15 33.4 11.4 29.5 Z" fill="${F}" ${OUT}/><path d="M17 37 q1.5 1.6 3 2 M28 39 q1.6 -.6 3 -2" fill="none" stroke="${shade(F, 0.75)}" stroke-width="1.1" stroke-linecap="round"/>`;
   if (c.face === 'stubble') facial = `<path d="M11.8 30 C12.5 38.5 18 41.5 24 41.5 C30 41.5 35.5 38.5 36.2 30 C33 34 30 35 24 35 C18 35 15 34 11.8 30 Z" fill="${F}" opacity=".28"/>`;
@@ -113,6 +130,16 @@ const NAMES = {
   zh: ['建国', '秀英', '德华', '小美', '志强', '婷婷', '国庆', '丽娜', '浩然', '桂兰', '福生', '欣怡', '大海', '雪梅', '子轩'],
   ja: ['健二', '和子', '茂', '美咲', '翔太', '結衣', '清', '葵', '蓮', '千代', '正男', '七海', '勝', '花子', '大翔'],
 };
+// Kültüre göre aksesuar ve kıyafet: bugün gerçekten görülen gündelik şeyler, abartısız ve her dilde birkaç kişide.
+// Yüz hatları herkes için aynı; değişen yalnızca giysi, şapka ve takılar.
+const CULTURE = {
+  en: { 1: { acc: ['pearls'] }, 4: { acc: ['tie'], shirt: '#3b4f6b' }, 10: { acc: ['check'], shirt: '#6b5a3a' } },
+  fr: { 0: { acc: ['beret'] }, 4: { acc: ['stripes'], shirt: '#22365a' }, 1: { acc: ['scarf'], scarfc: '#c8303a' }, 12: { acc: ['scarf'], scarfc: '#2c6fa8' } },
+  de: { 0: { acc: ['check'], shirt: '#4a6b8a' }, 1: { acc: ['pearls'] }, 4: { acc: ['check'], shirt: '#7a3b2f' } },
+  it: { 5: { acc: ['shades'] }, 4: { acc: ['scarf'], scarfc: '#3b6e4f' }, 1: { acc: ['scarf'], scarfc: '#d8a03a' }, 13: { acc: ['shades'] } },
+  zh: { 0: { acc: ['mandarin'], shirt: '#3a4a6b' }, 10: { acc: ['mandarin'], shirt: '#5a3a2a' }, 1: { acc: ['hairpin'] }, 13: { acc: ['hairpin'] }, 5: { shirt: '#c8303a' } },
+  ja: { 9: { acc: ['kimono'], shirt: '#5b6b8a' }, 2: { acc: ['kimono'], shirt: '#3b3b3b' }, 13: { acc: ['hairpin'] }, 7: { acc: ['clip'] }, 3: { acc: ['clip'] } },
+};
 const GREYS = ['#7b7b7b', '#d7d2c8', '#e4e0d8', '#c9c3b8'];
 const EAST_SKIN = ['#f6d7bb', '#f2cfae', '#eac3a0'], EAST_HAIR = ['#1f1a17', '#2b2320', '#3a2a22'];
 function localChar(i) {
@@ -121,6 +148,7 @@ function localChar(i) {
   if (NAMES[L]) c.name = NAMES[L][i];
   // başörtüsü Türkçe dışında: genç kadın uzun saçlı, yaşlı kadın topuzlu ve kır saçlı
   if (c.hair === 'scarf') { if (c.glasses) { c.hair = 'bun'; c.hc = '#cfc9c0'; } else { c.hair = 'long'; c.hc = '#7a4a2a'; } }
+  Object.assign(c, (CULTURE[L] && CULTURE[L][i]) || {});                  // o kültürden gündelik aksesuar ve kıyafet
   if (L === 'zh' || L === 'ja') {                                         // Doğu Asya ten ve saç tonları (kır saçlar kalır)
     c.skin = EAST_SKIN[i % 3];
     if (!GREYS.includes(c.hc) && c.hc !== '#cfc9c0' && !['cap', 'beanie'].includes(c.hair)) c.hc = EAST_HAIR[i % 3];
