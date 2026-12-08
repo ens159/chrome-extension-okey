@@ -156,7 +156,7 @@ const League = (() => {
     `<rect x="-13" y="-3" width="26" height="17" rx="1.5" fill="#f3e6c8" ${LO}/><rect x="-10" y="1" width="9" height="7" fill="#9fd3ff" ${LO} stroke-width="1.6"/><path d="M-8.6 2.4 l3 3" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>` +
     `<rect x="2" y="1" width="8" height="13" fill="#ffd98a" ${LO} stroke-width="1.6"/><path d="M2.8 13 H9.2 L8 8 H4 Z" fill="#ffc04a" opacity=".7"/>` +
     `<g class="ai-door"><rect x="2" y="1" width="8" height="13" fill="#8a5a32" ${LO} stroke-width="1.6"/><rect x="3.6" y="3" width="4.8" height="4" rx=".6" fill="#b47a46"/><circle cx="8.2" cy="8.6" r=".9" fill="#ffd34d"/></g>` +
-    `<g class="ai-awning"><path d="M-16 -13 H16 L14 -3 H-14 Z" fill="#fff" ${LO}/>` + [-12, -4, 4, 12].map(x => `<path d="M${x} -13 H${x + 4} L${x + 3.4} -3 H${x - 0.6} Z" fill="#d9423a"/>`).join('').replace(/H16 L15.4/, '') + `<path d="M-16 -13 H16 L14 -3 H-14 Z" fill="none" ${LO}/></g>`,
+    `<g class="ai-awning"><path d="M-16 -13 H16 L14 -3 H-14 Z" fill="#fff" ${LO}/>` + [-12, -4, 4, 12].map(x => `<path d="M${x} -13 H${x + 4} L${Math.min(x + 3.4, 14)} -3 H${x - 0.6} Z" fill="#d9423a"/>`).join('') + `<path d="M-16 -13 H16 L14 -3 H-14 Z" fill="none" ${LO}/></g>`,
     // 9 Esnaf: dükkân terazisi; bir kefede altın, öbüründe ₺
     `<path d="M0 -12 V12 M-8 14 H8" stroke="${KI}" stroke-width="4.4" stroke-linecap="round"/><path d="M0 -12 V12 M-8 14 H8" stroke="#e8b84a" stroke-width="2" stroke-linecap="round"/><circle cx="0" cy="-13" r="2.4" fill="#ffd34d" ${LO} stroke-width="1.4"/>` +
     `<g class="ai-beam"><path d="M-14 -11 H14" stroke="${KI}" stroke-width="4.4" stroke-linecap="round"/><path d="M-14 -11 H14" stroke="#e8b84a" stroke-width="2" stroke-linecap="round"/></g>` +
