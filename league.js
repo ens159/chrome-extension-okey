@@ -42,8 +42,21 @@ const League = (() => {
 
   // ---- kalıcı lig durumu ----
   const DEF = { lp: 0, matches: 0, firsts: 0, peak: 0 };                  // peak: ulaşılan en yüksek rütbe
-  async function load() { try { const r = await Store.get('league'); return { ...DEF, ...(r.league || {}) }; } catch (e) { return { ...DEF }; } }
-  const save = st => Store.set({ league: st });
+  const num = x => Number.isFinite(x) && x >= 0;
+  const clean = st => st && typeof st === 'object' && num(st.lp) ? { ...DEF, ...st, ...Object.fromEntries(['matches', 'firsts', 'peak'].filter(k => !num(st[k])).map(k => [k, 0])) } : null;   // bozuksa null
+  // Rütbeyi oku. Depo okunamazsa HATA verir, asla 0 LP dönmez: yoksa üstüne yazan kod gerçek rütbeyi silerdi.
+  // Asıl kayıt yoksa ya da bozuksa sırayla yedeğe ve maç geçmişindeki son LP'ye bakılır.
+  async function read() {
+    for (let i = 0; ; i++) {
+      try {
+        const r = await Store.get(['league', 'league_backup']), ok = clean(r.league) || clean(r.league_backup); if (ok) return ok;
+        const M = (await Store.matches()).filter(m => num(m.after)).sort((a, b) => a.t - b.t); if (!M.length) return { ...DEF };
+        return { lp: M[M.length - 1].after, matches: M.length, firsts: M.filter(m => m.place === 1).length, peak: Math.max(...M.map(m => rankOf(m.after))) };
+      } catch (e) { if (i >= 2) throw e; await new Promise(res => setTimeout(res, 300 * (i + 1))); }
+    }
+  }
+  async function load() { try { return await read(); } catch (e) { return { ...DEF }; } }   // yalnız göstermek için; yazmadan önce read() kullan
+  const save = st => clean(st) ? Store.set({ league: st, league_backup: st }) : Promise.reject(new Error('league'));
 
   // ---- rütbe simgeleri (aşağıdaki emblem() bunları okey taşı şeklindeki amblemin ortasına koyar) ----
   let uid = 0;
@@ -395,6 +408,6 @@ const League = (() => {
     const f = x => new Intl.NumberFormat(typeof I18N !== 'undefined' ? I18N.locale() : 'en', { maximumFractionDigits: 1 }).format(x);
     return t('rank_factors', { g: f(gainF(r)), l: f(lossF(r)) });
   }
-  return { LENS, LEN_KEYS, PLACE_LP, RANKS, handPoints, lpFor, placeOf, rankOf, addLP, rankName, leagueOf, leagueName, nextGoal, progress, load, save, emblem, leagueBadge, rankIcon, sceneSVG: r => (SCENES[r] || SCENES[0])(), celebrate, demote, ladder, gainF, lossF, factorsText };
+  return { LENS, LEN_KEYS, PLACE_LP, RANKS, handPoints, lpFor, placeOf, rankOf, addLP, rankName, leagueOf, leagueName, nextGoal, progress, load, read, save, emblem, leagueBadge, rankIcon, sceneSVG: r => (SCENES[r] || SCENES[0])(), celebrate, demote, ladder, gainF, lossF, factorsText };
 })();
 if (typeof module !== 'undefined') module.exports = League;
