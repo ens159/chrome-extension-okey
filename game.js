@@ -642,7 +642,7 @@ function humanDrawDeck(at, dropped, rot) {
   const drawn = last(S.hands[0]);
   next();
   if (drawn) animateTileIn(drawn.id, dropped || fromRect, rot);               // dropped: sürüklenip bırakılan taşın son yeri
-  if (typeof Sound !== 'undefined') Sound.playDraw();
+  if (typeof Sound !== 'undefined') Sound.playDraw(dropped ? 0 : 0.3);
   Tutorial.done('draw');
 }
 function humanTakeDiscard(at, dropped, rot) {
@@ -654,7 +654,7 @@ function humanTakeDiscard(at, dropped, rot) {
   const drawn = last(S.hands[0]);
   next();
   if (drawn) animateTileIn(drawn.id, dropped || fromRect, rot);
-  if (typeof Sound !== 'undefined') Sound.playDraw();
+  if (typeof Sound !== 'undefined') Sound.playDraw(dropped ? 0 : 0.3);
   Tutorial.done('take');
 }
 function humanDiscard(idx, from, rot) {                                         // from: sürüklenip bırakıldığı yer (yoksa ıstakadaki yeri)
@@ -668,7 +668,7 @@ function humanDiscard(idx, from, rot) {                                         
   next();
   const dEl = document.querySelector('#d0 .t.top');
   if (from) settle(dEl, from, rot); else { flip(dEl, fromRect, { dur: 340 }); land(dEl, 320); }
-  if (typeof Sound !== 'undefined') Sound.playDiscard();
+  if (typeof Sound !== 'undefined') Sound.playDiscard(0, from ? 0 : 0.28);
   Tutorial.done('discard');
   return true;
 }
@@ -696,7 +696,7 @@ function botPlay() {
     for (let q = 1; q < 4; q++) setMood(q, q === p ? 'happy' : 'mad', 0);   // kazanan güler, diğerleri sinirlenir
     say(p, 'happy');
   } else discard(p, i);   // bot eli bitirince son taşı ortaya atar
-  if (typeof Sound !== 'undefined') Sound.playDiscard();
+  if (typeof Sound !== 'undefined') Sound.playDiscard(p);
   next();
 }
 
@@ -1277,27 +1277,35 @@ function updateSoundIcons() {
   $('music-btn').classList.toggle('muted', muted);                         // ses kapalıyken nota çizili
   if ($('sound-btn')) $('sound-btn').title = I18N.t(muted ? 'sound_on' : 'sound_off');
 }
-// ---- müzik paneli: 7 parça + sürpriz, tek tıkla çalar; müzik ve efekt sesi ayrı ayarlanır ----
+// ---- müzik paneli: iki sekme (temalar, enstrümanlar), altında Sürpriz ve Farklı çal; müzik ve efekt sesi ayrı ayarlanır ----
 const MOOD_KEY = { lofi: 'mood_lofi', ambient: 'mood_ambient', caz: 'mood_jazz', 'hüzünlü': 'mood_sad', makam: 'mood_makam', synth: 'mood_synth', 'neşeli': 'mood_happy', 'sürpriz': 'mood_surprise' };
+let trkTab = 'theme';
 function renderMusic() {
   const list = $('trk-list'); if (!list || typeof Music === 'undefined') return;
-  const curT = Music.current(), playing = Music.isPlaying() && !Sound.isMuted();
-  const rows = Music.tracks().map((tr, i) => ({ i, name: I18N.t('trk_' + i), mood: I18N.t(MOOD_KEY[tr.mood] || 'mood_surprise') }));
-  rows.push({ i: 7, name: I18N.t('surprise'), mood: curT === 7 && I18N.lang() === 'tr' ? Music.info().name : I18N.t('surprise_d') });
-  // liste bir kez çizilir, sonra yalnızca seçili satır güncellenir: seçim zemini satırdan satıra kayabilsin
-  const btns = list.querySelectorAll('[data-trk]');
-  if (btns.length !== rows.length) {
-    list.innerHTML = rows.map(r => `<li><button type="button" data-trk="${r.i}"><span class="eq"><i></i><i></i><i></i></span><b></b><small></small></button></li>`).join('');
+  const curT = Music.current(), playing = Music.isPlaying() && !Sound.isMuted(), inst = trkTab === 'inst';
+  const mood = m => I18N.t(MOOD_KEY[m] || 'mood_surprise');
+  const rows = inst ? Music.instruments().map((_, k) => ({ i: 8 + k, name: I18N.t('trk_' + (8 + k)), mood: curT === 8 + k ? mood(Music.info().mood) : '' }))   // o an bestelenen parçanın havası
+    : Music.tracks().map((tr, i) => ({ i, name: I18N.t('trk_' + i), mood: mood(tr.mood) }));
+  $('trk-tabs').querySelectorAll('button').forEach(b => { const on = b.dataset.tab === trkTab; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on); });
+  // sekme değişmedikçe liste bir kez çizilir, sonra yalnızca seçili satır güncellenir: seçim zemini satırdan satıra kayabilsin
+  if (list.dataset.tab !== trkTab) {
+    list.dataset.tab = trkTab; list.querySelectorAll('li').forEach(x => x.remove());
+    list.insertAdjacentHTML('beforeend', rows.map(r => `<li><button type="button" data-trk="${r.i}"><span class="eq"><i></i><i></i><i></i></span><b></b><small></small></button></li>`).join(''));
     glassify(list);
   }
   list.querySelectorAll('[data-trk]').forEach((b, k) => {
     const r = rows[k]; b.querySelector('b').textContent = r.name; b.querySelector('small').textContent = r.mood;
     b.classList.toggle('sel', r.i === curT); b.classList.toggle('on', r.i === curT && playing);
   });
+  // rastgele çalan parçanın uydurma adı ve çalgıları panelin başında
+  const now = Music.info(), W = k => I18N.t(k).split('|'), named = curT === 7 && now.title;
+  $('music-name').textContent = named ? W('song_fmt')[0].replace('{a}', W('song_a')[now.title[0]]).replace('{b}', W('song_b')[now.title[1]]) : I18N.t('music');
+  $('music-parts').textContent = named ? now.parts.map(p => I18N.t('trk_' + (8 + Music.instruments().indexOf(p)))).join(' · ') : '';
+  $('trk-surprise').classList.toggle('sel', curT === 7); $('trk-surprise').classList.toggle('on', curT === 7 && playing);
   $('vol-music').value = Math.round(Sound.musicVolume() * 100);
   $('vol-sfx').value = Math.round(Sound.sfxVolume() * 100);
   ['vol-music', 'vol-sfx'].forEach(id => $(id).style.setProperty('--p', `${$(id).value}%`));   // dolu kısım
-  $('music-muted').hidden = !Sound.isMuted();
+  $('music-muted').hidden = !Sound.isMuted() || !!named;                  // ad görünürken yer onun: sessizlik düğmenin simgesinden belli
 }
 function unmute() { if (Sound.isMuted()) { Sound.toggleMute(); updateSoundIcons(); renderMusic(); } }   // ses düzeyini açan duymak ister
 function musicPop(show) {
@@ -1309,16 +1317,21 @@ function musicPop(show) {
     const cx = (r.left + r.width / 2 - B.left) / zoom;
     pop.style.right = `${Math.max(8, document.body.clientWidth - cx - 20)}px`;
   }
-  if (show) renderMusic();
+  if (show) { const c = Music.current(); if (c !== 7) trkTab = c > 7 ? 'inst' : 'theme'; renderMusic(); }   // çalanın olduğu sekme açılsın
 }
 if ($('music-btn')) $('music-btn').onclick = e => { e.stopPropagation(); musicPop(); };
 if ($('trk-list')) $('trk-list').addEventListener('click', e => {
   const b = e.target.closest('[data-trk]'); if (!b || typeof Sound === 'undefined') return;
-  if (Sound.isMuted()) { Sound.toggleMute(); updateSoundIcons(); }       // parça seçen müzik duymak ister
-  const i = +b.dataset.trk;
-  if (i === 7) Sound.surprise(); else Sound.setTrack(i);
-  renderMusic();
+  Sound.setTrack(+b.dataset.trk); wake();
 });
+// parça seçen müzik duymak ister: ses kapalıysa açılır
+function wake() { if (Sound.isMuted()) { Sound.toggleMute(); updateSoundIcons(); } renderMusic(); }
+if ($('trk-tabs')) $('trk-tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { trkTab = b.dataset.tab; renderMusic(); } });
+if ($('trk-surprise')) $('trk-surprise').onclick = () => { Sound.surprise(); wake(); };
+if ($('trk-again')) $('trk-again').onclick = () => {
+  Sound.again(); wake();
+  const v = $('trk-again').querySelector('svg'); v.style.animation = 'none'; v.getBoundingClientRect(); v.style.animation = '';
+};
 if ($('vol-music')) $('vol-music').oninput = e => { Sound.setMusicVolume(e.target.value / 100); if (+e.target.value) unmute(); e.target.style.setProperty('--p', `${e.target.value}%`); };
 if ($('vol-sfx')) {
   $('vol-sfx').oninput = e => { Sound.setSfxVolume(e.target.value / 100); if (+e.target.value) unmute(); e.target.style.setProperty('--p', `${e.target.value}%`); };
@@ -1607,7 +1620,7 @@ function tutorialBot() {
   if (S.phase === 'draw') drawDeck(p);
   const i = p === 3 ? Math.max(0, h.findIndex(t => t.id === tut.need)) : h.length - 1;
   discard(p, i);
-  if (typeof Sound !== 'undefined') Sound.playDiscard();
+  if (typeof Sound !== 'undefined') Sound.playDiscard(p);
   next();
 }
 // ---- seçim gruplarında kayan seçim (maç uzunluğu, tema, grafik…): seçili seçeneğin dolu zemini başka seçeneğe

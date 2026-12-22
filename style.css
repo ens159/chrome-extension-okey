@@ -1577,8 +1577,6 @@ html.win body, :root[data-theme].win body, :root[data-gfx].win body { background
 }
 #trk-list button.sel small { opacity: .7; }
 #trk-list .sel .eq i { background: var(--c1); }
-#trk-list li:last-child { margin-top: 4px; padding-top: 5px; border-top: 1px solid var(--card-border); }
-#trk-list li:last-child button:not(.sel) b { color: var(--accent); }
 /* ses kaydırıcıları: dolu kısım vurgu renginde, tutamaç küçük bir okey taşı */
 .vol { padding: 6px 6px 4px; }
 .vol input { -webkit-appearance: none; appearance: none; height: 20px; background: transparent; }
