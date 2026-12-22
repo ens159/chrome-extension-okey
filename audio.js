@@ -1,290 +1,133 @@
-// Web Audio API - Hafif gerçekçi okey taşı sesleri & modern, dinlendirici lofi / ambient fon müziği
+// Oyunun sesleri: taşlar, kutlamalar ve müzik kanalı. Ses dosyası yok, hepsi Web Audio ile üretilir; hepsi stereo.
 const Sound = (() => {
-  let ctx = null;
-  let masterGain = null;
-  let musicGain = null;
-  let sfxGain = null;                                                      // efekt sesleri ayrı kanalda: ses düzeyi ayrı ayarlanır
+  let ctx = null, masterGain = null, sfxGain = null;                       // efektler ayrı kanalda: ses düzeyi ayrı ayarlanır
   let sfxVol = 1;
   let isMuted = true;                                                       // oyun sessiz başlar; oyuncu isterse açar
-  let isMusicPlaying = false;
-  let musicTimer = null;
-  let chordIndex = 0;
+  let isMusicPlaying = false, sleep = null;
 
   function getCtx() {
     if (!ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
       ctx = new AudioCtx();
-
-      masterGain = ctx.createGain();
-      masterGain.gain.setValueAtTime(isMuted ? 0 : 1, ctx.currentTime);
-      masterGain.connect(ctx.destination);
-
-      musicGain = ctx.createGain();
-      // Çok hafif, fısıltı seviyesinde arka plan fon sesi (0.024)
-      musicGain.gain.setValueAtTime(0.024, ctx.currentTime);
-      musicGain.connect(masterGain);
-
-      sfxGain = ctx.createGain();
-      sfxGain.gain.setValueAtTime(sfxVol, ctx.currentTime);
-      sfxGain.connect(masterGain);
+      // çıkışta sınırlayıcı: büyük kutlama müzikle üst üste binince ses patlamasın
+      const lim = ctx.createDynamicsCompressor(), trim = ctx.createGain();
+      lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.18; trim.gain.value = 0.7;   // tarayıcının eklediği ~3 dB'yi geri al
+      lim.connect(trim).connect(ctx.destination);
+      masterGain = ctx.createGain(); masterGain.gain.value = isMuted ? 0 : 1; masterGain.connect(lim);
+      sfxGain = ctx.createGain(); sfxGain.gain.value = sfxVol; sfxGain.connect(masterGain);
     }
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
+    if (ctx.state === 'suspended' && !isMuted) ctx.resume().catch(() => {});
     return ctx;
   }
+  const ready = () => (isMuted ? null : getCtx());                          // sessizken ses motoru hiç açılmaz: pil ve işlemci harcamaz
 
-  // 1. Gerçek Melamin/Kemik Okey Taşı Sesi (Tok değil; çok hafif, ince ve doğal taş teması)
-  function playClick() {
-    const ac = getCtx();
-    if (!ac || isMuted) return;
-
-    const now = ac.currentTime;
-    const pitchRnd = 0.96 + Math.random() * 0.08;
-
-    // Yüksek frekanslı ince seramik/kemik çıtırtısı (1600Hz -> 750Hz, 20ms hızlı sönüm)
-    const osc1 = ac.createOscillator();
-    const gain1 = ac.createGain();
-    osc1.type = 'sine';
-    osc1.frequency.setValueAtTime(1650 * pitchRnd, now);
-    osc1.frequency.exponentialRampToValueAtTime(680 * pitchRnd, now + 0.018);
-
-    gain1.gain.setValueAtTime(0.07, now);
-    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
-
-    // İkinci gövde tıkırtısı (orta frekans, bas thud kesinlikle yok)
-    const osc2 = ac.createOscillator();
-    const gain2 = ac.createGain();
-    osc2.type = 'triangle';
-    osc2.frequency.setValueAtTime(820 * pitchRnd, now);
-    osc2.frequency.exponentialRampToValueAtTime(420 * pitchRnd, now + 0.016);
-
-    gain2.gain.setValueAtTime(0.035, now);
-    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.02);
-
-    // Boğuk ve tok bas frekansları kesen yüksek geçiren filtre (380Hz altı yok)
-    const filter = ac.createBiquadFilter();
-    filter.type = 'highpass';
-    filter.frequency.setValueAtTime(380, now);
-
-    osc1.connect(gain1);
-    osc2.connect(gain2);
-    gain1.connect(filter);
-    gain2.connect(filter);
-    filter.connect(sfxGain);
-
-    osc1.start(now);
-    osc2.start(now);
-    osc1.stop(now + 0.025);
-    osc2.stop(now + 0.025);
+  // ---- yapı taşları ----
+  const panned = (ac, pan) => { if (!pan) return sfxGain; const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(sfxGain); return p; };
+  // tek nota: yumuşak giriş, üstel sönüm; glide verilirse o frekansa kayar
+  function note(ac, t, f, peak, dur, { type = 'sine', pan = 0, att = 0.006, glide = 0, glideT = dur, lp = 0 } = {}) {
+    const o = ac.createOscillator(), g = ac.createGain(); let n = o;
+    o.type = type; o.frequency.setValueAtTime(f, t); if (glide) o.frequency.exponentialRampToValueAtTime(glide, t + glideT);
+    if (lp) { const q = ac.createBiquadFilter(); q.type = 'lowpass'; q.frequency.value = lp; n.connect(q); n = q; }
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + att + dur);
+    n.connect(g); g.connect(panned(ac, pan)); o.start(t); o.stop(t + att + dur + 0.03);
   }
-
-  // 2. Taş Bırakma / Masaya Koyma Sesi (Hafif çuha ve taş sürtünme teması)
-  function playDiscard() {
-    const ac = getCtx();
-    if (!ac || isMuted) return;
-
-    const now = ac.currentTime;
-    const osc = ac.createOscillator();
-    const gain = ac.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(980, now);
-    osc.frequency.exponentialRampToValueAtTime(360, now + 0.025);
-
-    gain.gain.setValueAtTime(0.065, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
-
-    const filter = ac.createBiquadFilter();
-    filter.type = 'highpass';
-    filter.frequency.setValueAtTime(300, now);
-
-    osc.connect(gain);
-    gain.connect(filter);
-    filter.connect(sfxGain);
-
-    osc.start(now);
-    osc.stop(now + 0.03);
+  // Taş sesi: melamin taşın kendi titreşimleri (uyumsuz, çok kısa) + temas çıtırtısı + altındaki yüzey.
+  // rack: ahşap ıstaka (açık, kuru) · felt: çuha (tok, yumuşak). Üç çeşidi önceden hesaplanır, her vuruş biraz farklı hızda çalar.
+  const TILE = {
+    rack: { m: [[1480, 1, 0.011], [2630, 0.55, 0.008], [4120, 0.28, 0.005], [430, 0.5, 0.016]], n: 0.3, ms: 90 },
+    felt: { m: [[1120, 0.8, 0.01], [2080, 0.34, 0.007], [3300, 0.12, 0.004], [205, 0.9, 0.026]], n: 0.2, ms: 140 },
+  };
+  const tiles = {};
+  function tileBuf(ac, kind) {
+    if (!tiles[kind]) tiles[kind] = [0, 1, 2].map(() => {
+      const T = TILE[kind], sr = ac.sampleRate, n = Math.ceil(sr * T.ms / 1000), b = ac.createBuffer(2, n, sr), det = T.m.map(() => 0.97 + Math.random() * 0.06);
+      for (let c = 0; c < 2; c++) {
+        const d = b.getChannelData(c); let lp = 0;
+        T.m.forEach(([f, a, dec], k) => { const w = 2 * Math.PI * f * det[k] / sr, ph = c * 0.5 * k, amp = a * (0.85 + Math.random() * 0.3); for (let i = 0; i < n; i++) d[i] += amp * Math.sin(w * i + ph) * Math.exp(-i / (dec * sr)); });
+        for (let i = 0; i < n; i++) { lp += 0.45 * (Math.random() * 2 - 1 - lp); d[i] = (d[i] + lp * T.n * 4 * Math.exp(-i / (0.0022 * sr))) * Math.min(1, i / (0.0006 * sr)) * Math.min(1, (n - i) / (sr * 0.01)) * 0.42; }
+      }
+      return b;
+    });
+    return tiles[kind][Math.floor(Math.random() * 3)];
   }
-
-  // 3. Taş Alma Sesi (Hafif çekme fısıltısı)
-  function playDraw() {
-    const ac = getCtx();
-    if (!ac || isMuted) return;
-
-    const now = ac.currentTime;
-    const osc = ac.createOscillator();
-    const gain = ac.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(580, now);
-    osc.frequency.exponentialRampToValueAtTime(320, now + 0.035);
-
-    gain.gain.setValueAtTime(0.05, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
-
-    osc.connect(gain);
-    gain.connect(sfxGain);
-    osc.start(now);
-    osc.stop(now + 0.045);
+  function tile(ac, t, kind, vol, pan = 0, rate = 1) {
+    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = tileBuf(ac, kind); s.playbackRate.value = rate * (0.95 + Math.random() * 0.1);
+    g.gain.value = vol * (0.88 + Math.random() * 0.2); s.connect(g); g.connect(panned(ac, pan)); s.start(t);
   }
-
-  // Bitiş: taşın keçeye çarpması (tok gümleme + tahta tıkırtısı)
-  function noiseBuf(ac, dur) {
-    const b = ac.createBuffer(1, Math.ceil(ac.sampleRate * dur), ac.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
-    return b;
+  // sürtünme / hışırtı: iki kulakta ayrı gürültü, bant geçiren süzgeç f1'den f2'ye kayar
+  function swish(ac, t, dur, vol, f1, f2, pan = 0, q = 0.8, type = 'bandpass') {
+    const b = ac.createBuffer(2, Math.ceil(ac.sampleRate * dur), ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(f1, t); f.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + dur * 0.3); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(panned(ac, pan)); s.start(t);
   }
+  const midi = m => 440 * Math.pow(2, (m - 69) / 12);
+  const SEAT = [0.35, 0.5, -0.35, -0.5];                                   // atılan taşın masadaki yeri: ben sağ alt, sağdaki, karşıdaki, soldaki
+
+  // ---- taşlar ----
+  function playClick(pan = 0) { const ac = ready(); if (ac) tile(ac, ac.currentTime, 'rack', 0.2, pan); }
+  // taş masaya: delay, uçan taşın yere değdiği an
+  function playDiscard(p = 0, delay = 0) { const ac = ready(); if (ac) tile(ac, ac.currentTime + delay, 'felt', p ? 0.24 : 0.3, SEAT[p]); }
+  // taş çekme: çuhada kısa kayma, taş ıstakaya varınca tık
+  function playDraw(delay = 0) {
+    const ac = ready(); if (!ac) return; const t = ac.currentTime;
+    swish(ac, t, 0.13, 0.035, 1500, 2600); tile(ac, t + 0.03 + delay, 'rack', 0.17, 0.05, 0.96);
+  }
+  // Seri/Çift Diz: taşlar görüntüdeki dalgayla aynı tempoda, soldan sağa yerleşir; sonda iki tok oturma
+  function playArrange(n = 14) {
+    const ac = ready(); if (!ac) return; const now = ac.currentTime + 0.05, k = Math.min(15, Math.max(4, n));
+    for (let i = 0; i < k; i++) tile(ac, now + i * 0.03 + Math.random() * 0.006, 'rack', 0.07 + 0.04 * Math.sin(i / k * Math.PI), (i / (k - 1) - 0.5) * 1.3, 1 + i * 0.012);
+    const end = now + k * 0.03 + 0.05; tile(ac, end, 'rack', 0.16, -0.25, 0.72); tile(ac, end + 0.05, 'rack', 0.14, 0.25, 0.66);
+  }
+  // Bitiş: taş keçeye çarpar (kısa gümleme + taşın kendi sesi)
   function playSlam(big) {
-    const ac = getCtx();
-    if (!ac || isMuted) return;
-    const now = ac.currentTime, o = ac.createOscillator(), a = ac.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(big ? 150 : 130, now); o.frequency.exponentialRampToValueAtTime(42, now + 0.22);
-    a.gain.setValueAtTime(big ? 0.5 : 0.36, now); a.gain.exponentialRampToValueAtTime(0.0001, now + (big ? 0.4 : 0.28));
-    o.connect(a); a.connect(sfxGain); o.start(now); o.stop(now + 0.45);
-    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-    n.buffer = noiseBuf(ac, 0.09); f.type = 'bandpass'; f.frequency.setValueAtTime(1800, now); f.Q.value = 0.9;
-    g.gain.setValueAtTime(0.22, now);
-    n.connect(f); f.connect(g); g.connect(sfxGain); n.start(now);
+    const ac = ready(); if (!ac) return; const t = ac.currentTime;
+    note(ac, t, big ? 135 : 120, big ? 0.42 : 0.3, big ? 0.34 : 0.24, { glide: 46, glideT: 0.2, att: 0.003 });
+    tile(ac, t, 'felt', big ? 0.75 : 0.6, 0, 0.85); swish(ac, t, 0.12, big ? 0.07 : 0.045, 900, 300);
   }
-  // Okeyle bitiş: parlak akor taraması + ışıltı
-  function playOkey() {
-    const ac = getCtx();
-    if (!ac || isMuted) return;
-    const now = ac.currentTime;
-    [67, 71, 74, 79, 83, 86, 91].forEach((m, i) => {
-      const t = now + i * 0.045, f = 440 * Math.pow(2, (m - 69) / 12);
-      for (const [mul, type, gv] of [[1, 'triangle', 0.07], [2.005, 'sine', 0.025]]) {
-        const o = ac.createOscillator(), a = ac.createGain();
-        o.type = type; o.frequency.setValueAtTime(f * mul, t);
-        a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(gv, t + 0.012); a.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
-        o.connect(a); a.connect(sfxGain); o.start(t); o.stop(t + 1.5);
-      }
-    });
-    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-    n.buffer = noiseBuf(ac, 1.2); f.type = 'highpass'; f.frequency.setValueAtTime(5000, now); f.frequency.linearRampToValueAtTime(9000, now + 1);
-    g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.06, now + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
-    n.connect(f); f.connect(g); g.connect(sfxGain); n.start(now);
+  // Çekmece (menü): kısa ahşap sürtünmesi, sonunda tok bir oturma. Menü sağda açılır, ses de sağdan gelir.
+  function playDrawer() {
+    const ac = ready(); if (!ac) return; const t = ac.currentTime + 0.01;
+    swish(ac, t, 0.36, 0.11, 420, 780, 0.45, 1.1); note(ac, t + 0.33, 170, 0.15, 0.12, { glide: 82, glideT: 0.09, pan: 0.4, att: 0.003 });
   }
 
-  // 4. Rütbe atlama: kısa bir zafer arpeji + parıltı (pentatonik, çan benzeri)
+  // ---- kutlamalar ----
+  // çan: temel ses + hafif uyumsuz üst ton; yaysı parlaklık yerine yumuşak ışıltı
+  function chime(ac, t, m, v, dur, pan) { note(ac, t, midi(m), v, dur, { type: 'triangle', pan, lp: 5000 }); note(ac, t, midi(m) * 2.76, v * 0.16, dur * 0.3, { pan }); }
+  const fan = (i, n) => (i % 2 ? 1 : -1) * (0.15 + 0.5 * i / n);            // notalar sağa sola açılarak yükselir
+  // Okeyle bitiş: parlak akor taraması + hafif hava
+  function playOkey() {
+    const ac = ready(); if (!ac) return; const t = ac.currentTime;
+    [67, 71, 74, 79, 83, 86, 91].forEach((m, i) => chime(ac, t + i * 0.045, m, 0.065, 1.3, fan(i, 7)));
+    swish(ac, t, 1.1, 0.022, 3500, 6500, 0, 0.7, 'highpass');
+  }
+  // Rütbe atlama: kısa zafer arpeji
   function playFanfare() {
-    const ac = getCtx();
-    if (!ac || isMuted) return;
-    const now = ac.currentTime;
-    const notes = [72, 76, 79, 84, 88, 91];
-    notes.forEach((m, i) => {
-      const t = now + i * 0.085, f = 440 * Math.pow(2, (m - 69) / 12);
-      for (const [mul, type, g] of [[1, 'triangle', 0.09], [2, 'sine', 0.03], [3.01, 'sine', 0.012]]) {
-        const o = ac.createOscillator(), a = ac.createGain();
-        o.type = type; o.frequency.setValueAtTime(f * mul, t);
-        a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(g, t + 0.01);
-        a.gain.exponentialRampToValueAtTime(0.0001, t + (i === notes.length - 1 ? 1.6 : 0.5));
-        o.connect(a); a.connect(sfxGain); o.start(t); o.stop(t + 1.7);
-      }
-    });
+    const ac = ready(); if (!ac) return; const t = ac.currentTime, N = [72, 76, 79, 84, 88, 91];
+    N.forEach((m, i) => chime(ac, t + i * 0.085, m, 0.085, i === N.length - 1 ? 1.6 : 0.6, fan(i, N.length)));
   }
-  // Rütbe düşüşü: alçalan, boğuk iki nota
+  // Rütbe düşüşü: alçalan, boğuk üç nota
   function playDemote() {
-    const ac = getCtx();
-    if (!ac || isMuted) return;
-    const now = ac.currentTime;
-    [[62, 0], [55, 0.22], [50, 0.44]].forEach(([m, d]) => {
-      const t = now + d, f = 440 * Math.pow(2, (m - 69) / 12), o = ac.createOscillator(), a = ac.createGain(), lp = ac.createBiquadFilter();
-      o.type = 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.94, t + 0.5);
-      lp.type = 'lowpass'; lp.frequency.setValueAtTime(1200, t);
-      a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(0.08, t + 0.02); a.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
-      o.connect(lp); lp.connect(a); a.connect(sfxGain); o.start(t); o.stop(t + 0.75);
-    });
+    const ac = ready(); if (!ac) return;
+    [[62, 0, -0.2], [57, 0.22, 0], [50, 0.44, 0.2]].forEach(([m, d, pan]) => note(ac, ac.currentTime + d, midi(m), 0.08, 0.7, { type: 'triangle', pan, att: 0.02, lp: 1200 }));
   }
-  // 5. LP sayacı: hızla tırmanan minik tıklar
-  // Seri/Çift Diz: taşlar ıstakaya dalga gibi yerleşirken art arda yumuşak, hafifçe yükselen tıkırtılar;
-  // sonunda taşların yerine oturduğunu duyuran iki tok vuruş. Görüntüdeki dalgayla aynı tempoda.
-  // Çekmece (menü): kısa ahşap sürtünmesi, sonunda tok bir oturma
-  function playDrawer() {
-    const ac = getCtx();
-    if (!ac || isMuted) return;
-    const now = ac.currentTime + 0.01, src = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain();
-    src.buffer = noiseBuf(ac, 0.4); bp.type = 'bandpass'; bp.Q.value = 1.1; bp.frequency.setValueAtTime(420, now); bp.frequency.linearRampToValueAtTime(780, now + 0.3);
-    g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.1, now + 0.07); g.gain.linearRampToValueAtTime(0.0005, now + 0.36);
-    src.connect(bp); bp.connect(g); g.connect(sfxGain); src.start(now); src.stop(now + 0.4);
-    const o = ac.createOscillator(), k = ac.createGain(), t = now + 0.33;
-    o.type = 'sine'; o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(82, t + 0.09);
-    k.gain.setValueAtTime(0.16, t); k.gain.exponentialRampToValueAtTime(0.0005, t + 0.13);
-    o.connect(k); k.connect(sfxGain); o.start(t); o.stop(t + 0.14);
+  // Yeni lige geçiş: gümbürtü + yükselen arpej + geniş akor + birkaç ışıltı
+  function playLeagueUp() {
+    const ac = ready(); if (!ac) return; const t = ac.currentTime + 0.05;
+    note(ac, t, 130, 0.4, 0.6, { glide: 42, glideT: 0.45, att: 0.004 });
+    const N = [72, 76, 79, 84, 88, 91]; N.forEach((m, i) => chime(ac, t + 0.12 + i * 0.07, m, 0.1, 0.4, fan(i, N.length)));
+    const ct = t + 0.12 + N.length * 0.07;
+    [60, 64, 67, 72, 76].forEach((m, i) => [-1, 1].forEach(s => note(ac, ct, midi(m) * (1 + s * 0.0022), 0.042, 1.7, { type: 'triangle', pan: s * (0.3 + i * 0.12), att: 0.03, lp: 3200 })));
+    [96, 91, 98, 95, 100, 96].forEach((m, i) => note(ac, ct + 0.08 + i * 0.1, midi(m), 0.018, 0.35, { pan: Math.random() * 1.6 - 0.8 }));   // akorun içinden ışıltılar
   }
   // Özel gün karşılaması: dört yumuşak çan
-  function playGreet() {
-    const ac = getCtx();
-    if (!ac || isMuted) return;
-    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => [1, 2.76].forEach((m, j) => {
-      const t = ac.currentTime + 0.25 + i * 0.19, o = ac.createOscillator(), g = ac.createGain();
-      o.type = 'sine'; o.frequency.value = f * m; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(j ? 0.012 : 0.06, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0003, t + (j ? 0.35 : 1.3));
-      o.connect(g); g.connect(sfxGain); o.start(t); o.stop(t + 1.4);
-    }));
-  }
-  function playArrange(n = 14) {
-    const ac = getCtx();
-    if (!ac || isMuted) return;
-    const now = ac.currentTime + 0.05, k = Math.min(15, Math.max(4, n));
-    const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 380; hp.connect(sfxGain);
-    for (let i = 0; i < k; i++) {
-      const t = now + i * 0.03 + Math.random() * 0.006, f = (1250 + i * 22) * (0.95 + Math.random() * 0.1);
-      const o = ac.createOscillator(), g = ac.createGain();
-      o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.45, t + 0.018);
-      g.gain.setValueAtTime(0.028 + 0.014 * Math.sin((i / k) * Math.PI), t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.024);
-      o.connect(g); g.connect(hp); o.start(t); o.stop(t + 0.03);
-    }
-    const end = now + k * 0.03 + 0.05;                                    // oturma: iki alçak, yumuşak tok
-    [0, 0.05].forEach((d, j) => {
-      const t = end + d, o = ac.createOscillator(), g = ac.createGain();
-      o.type = 'triangle'; o.frequency.setValueAtTime(j ? 560 : 660, t); o.frequency.exponentialRampToValueAtTime(300, t + 0.05);
-      g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.07);
-      o.connect(g); g.connect(hp); o.start(t); o.stop(t + 0.08);
-    });
-  }
-  // Yeni lige geçiş: bas gümbürtü + hızla yükselen arpej + tam akor + parıltılı tını (fanfardan büyük)
-  function playLeagueUp() {
-    const ac = getCtx();
-    if (!ac || isMuted) return;
-    const now = ac.currentTime + 0.05;
-    const boom = ac.createOscillator(), bg = ac.createGain();                 // gümbürtü
-    boom.type = 'sine'; boom.frequency.setValueAtTime(140, now); boom.frequency.exponentialRampToValueAtTime(38, now + 0.5);
-    bg.gain.setValueAtTime(0.5, now); bg.gain.exponentialRampToValueAtTime(0.0005, now + 0.7);
-    boom.connect(bg); bg.connect(sfxGain); boom.start(now); boom.stop(now + 0.75);
-    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568];             // C majör arpej, yükselen
-    notes.forEach((f, i) => {
-      const t = now + 0.12 + i * 0.07, o = ac.createOscillator(), g = ac.createGain();
-      o.type = 'triangle'; o.frequency.setValueAtTime(f, t);
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.13, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.35);
-      o.connect(g); g.connect(sfxGain); o.start(t); o.stop(t + 0.4);
-    });
-    const ct = now + 0.12 + notes.length * 0.07;                              // tam akor (geniş, parlak)
-    [261.63, 329.63, 392, 523.25, 659.25].forEach(f => {
-      [-7, 7].forEach(dt => {
-        const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter();
-        o.type = 'sawtooth'; o.frequency.setValueAtTime(f, ct); o.detune.value = dt; lp.type = 'lowpass'; lp.frequency.value = 2600;
-        g.gain.setValueAtTime(0.0001, ct); g.gain.linearRampToValueAtTime(0.045, ct + 0.04); g.gain.exponentialRampToValueAtTime(0.0005, ct + 1.6);
-        o.connect(lp); lp.connect(g); g.connect(sfxGain); o.start(ct); o.stop(ct + 1.7);
-      });
-    });
-    for (let i = 0; i < 10; i++) {                                            // parıltı: tiz, rastgele tıngırtılar
-      const t = ct + 0.05 + i * 0.06 + Math.random() * 0.04, o = ac.createOscillator(), g = ac.createGain();
-      o.type = 'sine'; o.frequency.setValueAtTime(2200 + Math.random() * 1800, t);
-      g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.18);
-      o.connect(g); g.connect(sfxGain); o.start(t); o.stop(t + 0.2);
-    }
-  }
-  function playTally() {
-    const ac = getCtx();
-    if (!ac || isMuted) return;
-    const now = ac.currentTime;
-    for (let i = 0; i < 9; i++) {
-      const t = now + i * 0.1 * (1 - i * 0.05), o = ac.createOscillator(), a = ac.createGain();
-      o.type = 'sine'; o.frequency.setValueAtTime(900 + i * 70, t);
-      a.gain.setValueAtTime(0.04, t); a.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
-      o.connect(a); a.connect(sfxGain); o.start(t); o.stop(t + 0.06);
-    }
-  }
+  function playGreet() { const ac = ready(); if (ac) [72, 76, 79, 84].forEach((m, i) => chime(ac, ac.currentTime + 0.25 + i * 0.19, m, 0.06, 1.3, (i - 1.5) * 0.35)); }
+  // LP sayacı: hızlanıp incelen minik taş tıkırtıları
+  function playTally() { const ac = ready(); if (ac) for (let i = 0; i < 9; i++) tile(ac, ac.currentTime + i * 0.1 * (1 - i * 0.05), 'rack', 0.085, (i - 4) * 0.08, 0.95 + i * 0.07); }
+
   function setSfxVolume(v) {
     sfxVol = Math.max(0, Math.min(1, v));
     try { localStorage.setItem('okey.sfx_vol', String(sfxVol)); } catch (e) {}
@@ -296,7 +139,7 @@ const Sound = (() => {
     if (typeof Music !== 'undefined') Music.setVolume(v);
   }
 
-  // 6. Fon müziği: music.js canlı sentezler (7 hazır parça + sürpriz). Seçim localStorage'da saklanır.
+  // ---- fon müziği: music.js canlı sentezler (temalar, enstrümanlar, sürpriz). Seçim localStorage'da saklanır.
   function startMusic() {
     if (isMuted || typeof Music === 'undefined') return;
     const ac = getCtx();
@@ -320,21 +163,18 @@ const Sound = (() => {
     return r;
   }
 
+  function again() { Music.again(); if (!isMuted && !Music.isPlaying()) startMusic(); }   // çalanın yeni bir yorumu
+
   function toggleMute() {
     isMuted = !isMuted;
     try { localStorage.setItem('okey.sound_muted', isMuted ? '1' : '0'); } catch (e) {}
     
-    const ac = getCtx();
-    if (ac && masterGain) {
-      if (ac.state === 'suspended' && !isMuted) {
-        ac.resume().catch(() => {});
-      }
-      masterGain.gain.setValueAtTime(isMuted ? 0 : 1, ac.currentTime);
-    }
-
+    clearTimeout(sleep);
     if (isMuted) {
       stopMusic();
+      if (ctx) { masterGain.gain.setTargetAtTime(0, ctx.currentTime, 0.03); sleep = setTimeout(() => { if (isMuted) ctx.suspend().catch(() => {}); }, 1200); }   // çıt sesi olmadan kıs, sonra motoru uyut
     } else {
+      const ac = getCtx(); if (ac) { masterGain.gain.cancelScheduledValues(ac.currentTime); masterGain.gain.setTargetAtTime(1, ac.currentTime, 0.03); }
       startMusic();
     }
 
@@ -351,13 +191,7 @@ const Sound = (() => {
     } catch (e) {}
 
     const unlock = () => {
-      const ac = getCtx();
-      if (ac && ac.state === 'suspended') {
-        ac.resume().catch(() => {});
-      }
-      if (!isMuted) {
-        startMusic();
-      }
+      if (!isMuted && !isMusicPlaying) startMusic();
       document.removeEventListener('click', unlock);
       document.removeEventListener('keydown', unlock);
     };
@@ -388,6 +222,7 @@ const Sound = (() => {
     toggleMute,
     setTrack,
     surprise,
+    again,
     isMuted: () => isMuted
   };
 })();
