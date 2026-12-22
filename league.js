@@ -390,7 +390,7 @@ const League = (() => {
     tr.addEventListener('wheel', e => { settle(); if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); tr.scrollBy({ left: e.deltaY }); } }, { passive: false });
     let drag = null;                                                       // fareyle tutup sürükleme
     tr.addEventListener('pointerdown', e => { settle(); if (e.pointerType === 'mouse') { drag = { x: e.clientX, l: tr.scrollLeft }; tr.classList.add('drag'); } });
-    const move = e => { if (drag) tr.scrollLeft = drag.l - (e.clientX - drag.x); };
+    const move = e => { if (drag) tr.scrollLeft = drag.l - (e.clientX - drag.x) / (+document.body.style.zoom || 1); };
     window.addEventListener('pointermove', move);
     const up = () => { if (drag) { drag = null; tr.classList.remove('drag'); } };
     window.addEventListener('pointerup', up);

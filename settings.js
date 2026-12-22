@@ -94,7 +94,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('stats'
 $('howto-btn').onclick = () => {                                       // alıştırma ayrı bir elde; açık oyun kaydedilip sonra geri açılır
   close();
   const g = Game.current(), st = Game.state && Game.state();
-  setTimeout(() => window.Tutorial && Tutorial.start(g && st && !st.over ? g.id : null), 240);
+  setTimeout(() => window.Tutorial && Tutorial.start(g && st && !ended(st) ? g.id : null), 240);
 };
 
 // ---- menü sayfaları: ana ekran sade; Ayarlar ve Oyun Yükle çekmecenin içinde sağdan kayan kendi sayfalarında ----
