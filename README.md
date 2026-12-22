@@ -21,7 +21,7 @@ Classic Turkish Okey against three bots, in your Chrome toolbar. It opens with o
 
 **Look and sound**
 - 15 animated characters, 4 table themes and 3 graphics levels
-- Decorations, costumes and greetings for 12 holidays, which you can turn off
+- Holiday decorations, costumes and greetings, which you can turn off: 12 holidays in Turkish, and New Year, Valentine's Day and Halloween in the other languages
 - Music and sound effects generated live in the browser, with no audio files
 - Turkish, English, French, German, Italian, Chinese and Japanese
 
