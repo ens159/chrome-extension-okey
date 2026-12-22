@@ -262,7 +262,8 @@ const Okey = (() => {
       if (!S.hands.every(arr) || !S.discards.every(arr)) return false;
       const all = [S.ind, ...S.deck, ...S.hands.flat(), ...S.discards.flat(), ...(S.center || [])];
       if (all.length !== 106 || new Set(all.map(t => t && t.id)).size !== 106) return false;
-      if (!all.every(t => t.c >= 0 && t.c <= 3 && t.n >= 1 && t.n <= 13)) return false;
+      const int = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
+      if (!all.every(t => int(t.id, 0, 105) && int(t.c, 0, 3) && int(t.n, 1, 13)) || !int(S.okey.c, 0, 3) || !int(S.okey.n, 1, 13)) return false;
       return S.hands.every((h, p) => h.length === (p === S.turn && S.phase === 'discard' && !S.over ? 15 : 14));
     } catch (e) { return false; }
   }
