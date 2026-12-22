@@ -944,7 +944,7 @@ async function awardLP() {
   const m = S.match, mine = S; if (!m || !m.done || m.lp || awarding === m) return;
   awarding = m;                                                           // aynı maç iki kez işlenmesin (kayda yazılmaz)
   try {
-    const lg = await League.load();
+    const lg = await League.read();                                       // okunamazsa hata verir, rütbenin üstüne yazılmaz
     if (S !== mine || m.lp) return;
     const place = League.placeOf(m.scores, 0), R0 = League.rankOf(lg.lp), delta = League.lpFor(S.level, m.len, place, R0);
     const before = lg.lp, after = League.addLP(before, delta);
@@ -954,6 +954,7 @@ async function awardLP() {
     LG = lg;
     Store.addMatch({ t: Date.now(), lv: mine.level, len: m.len, place, lp: after - before, after, hands: m.hand, scores: m.scores.slice() });
     if (S === mine) { freshLP = m.lp; render(); }
+  } catch (e) { console.error(e);
   } finally { if (awarding === m) awarding = null; }                        // depolama hatasında takılı kalmasın
 }
 // Üst çubuktaki rütbe: simge + ad, altında LP ve sonraki eşik
@@ -1131,7 +1132,7 @@ document.addEventListener('click', e => {
 function showTitle() {
   $('level-chip').textContent = levelName(S.level) + (S.match ? ` · ${I18N.t('len_' + S.match.len)} · ${I18N.t('hand_n', { n: S.match.hand })}` : '');
   $('title').textContent = cur.name; $('title').hidden = false; $('title-input').hidden = true;
-  isDevName(cur.name).then(d => { document.documentElement.dataset.dev = d ? '1' : ''; });   // test modu bayrağı (yeniden açılışta da)
+  isDevName(cur.name).then(d => { document.documentElement.dataset.dev = d ? '1' : ''; if (!d) return devRestore(); }).catch(console.error);   // test modu bayrağı (yeniden açılışta da)
 }
 $('title').onclick = () => {
   const inp = $('title-input'); inp.value = cur.name;
@@ -1153,6 +1154,12 @@ async function isDevName(name) {
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(name || '').trim().toLowerCase()));
     return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('') === DEV_HASH;
   } catch (e) { return false; }
+}
+async function devRestore() {
+  if (tut) return;
+  const b = (await Store.get('dev_backup')).dev_backup; if (!b) return;
+  await Store.set({ league: b.league, league_backup: b.league, history: b.history, matches: b.matches, dev_backup: null });
+  LG = b.league; renderRank();
 }
 async function devSeed() {
   clearTimeout(timer);
@@ -1185,6 +1192,8 @@ async function devSeed() {
     mts.push({ t: t0 + n * 3e5, lv, len, place, lp: after - lp, after, hands: n });
     lp = after;
   }
+  // oyuncunun gerçek rütbesi ve geçmişi kenara alınır; test oyunundan çıkınca (devRestore) geri konur
+  if (!(await Store.get('dev_backup')).dev_backup) await Store.set({ dev_backup: { league: await League.read(), history: await Store.history(), matches: await Store.matches() } });
   await Store.set({ history: hist, matches: mts });
   // 1170 LP: At Hırsızı. Bu eli okeyle bitirip maçı 1. kapatınca +20 LP ile Çifte Giden'e yükselirsin.
   LG = { lp: 1170, matches: mts.length, firsts: mts.filter(r => r.place === 1).length, peak: League.rankOf(1170) };
