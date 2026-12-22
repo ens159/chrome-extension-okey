@@ -1,0 +1,41 @@
+/* karaktere tıklayınca oynayan sahneler (emotes.js): eşya katmanı ve yüz pozları. Hareketin kendisi emotes.js'te */
+.seat .avatar { cursor: pointer; }
+.emo-layer { position: absolute; z-index: 1; pointer-events: none; clip-path: inset(-60px -40px 7px -40px); transition: opacity .12s; }
+.emo-layer.go { opacity: 0; }
+.emo-layer svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(1px 1px 0 rgba(60, 24, 20, .24)); }
+.emo-layer [data-p] { transform-box: view-box; }
+.seat .avatar[data-mouth] { animation: none; }                            /* sahne sürerken sıra zıplaması ve ruh hali hareketi karışmasın */
+.seat .avatar[data-mouth] .head { transform-box: view-box; transform-origin: 24px 46px; }
+.avatar path[d^="M24 32.2 "] { transform-box: view-box; }
+.avatar .fx-cool { opacity: 0; transform: translateY(-7px); transition: opacity .25s var(--ease-soft), transform .35s var(--ease-spring); }
+.seat .avatar[data-shades] .fx-cool { opacity: 1; transform: none; }
+:root[data-gfx="low"] .emo-layer svg { filter: none; }
+/* göz */
+.seat .avatar[data-eyes] :is(.el, .er) { transform: none; }
+.seat .avatar[data-eyes="shut"] :is(.el, .er) { transform: scaleY(.12) translateY(2px); }
+.seat .avatar[data-eyes="half"] :is(.el, .er) { transform: scaleY(.5) translateY(.7px); }
+.seat .avatar[data-eyes="squint"] :is(.el, .er) { transform: scaleY(.66); }
+.seat .avatar[data-eyes="wide"] :is(.el, .er) { transform: scale(1.28); }
+.seat .avatar[data-eyes="wink"] .el { transform: scaleY(.12) translateY(2px); }
+/* kaş */
+.seat .avatar[data-brow] :is(.bl, .br) { transform: none; transition-duration: .22s; }
+.seat .avatar[data-brow="up"] :is(.bl, .br) { transform: translateY(-1.7px); }
+.seat .avatar[data-brow="down"] :is(.bl, .br) { transform: translateY(1px); }
+.seat .avatar[data-brow="one"] .br { transform: translateY(-2.2px) rotate(-4deg); }
+.seat .avatar[data-brow="mad"] .bl { transform: rotate(13deg) translateY(.8px); }
+.seat .avatar[data-brow="mad"] .br { transform: rotate(-13deg) translateY(.8px); }
+.seat .avatar[data-brow="sad"] .bl { transform: rotate(-11deg) translateY(-.4px); }
+.seat .avatar[data-brow="sad"] .br { transform: rotate(11deg) translateY(-.4px); }
+/* ağız: n düz · smile/grin gülen · o yuvarlak · yawn esneyen · sad üzgün · tight büzük · none görünmez */
+.seat .avatar[data-mouth] :is(.m-n, .m-h, .m-a) { opacity: 0; transform: scale(.7); transition-duration: .14s, .22s; }
+.seat .avatar[data-mouth="n"] .m-n { opacity: 1; transform: none; }
+.seat .avatar[data-mouth="tight"] .m-n { opacity: 1; transform: scale(.5, .6); }
+.seat .avatar[data-mouth="smile"] .m-h { opacity: 1; transform: none; }
+.seat .avatar[data-mouth="grin"] .m-h { opacity: 1; transform: scale(1.14, 1.32); }
+.seat .avatar[data-mouth="o"] .m-h { opacity: 1; transform: scale(.42, .92); }
+.seat .avatar[data-mouth="yawn"] .m-h { opacity: 1; transform: scale(.7, 1.45); }
+.seat .avatar:is([data-mouth="o"], [data-mouth="yawn"]) .m-h path:nth-of-type(2) { opacity: 0; }
+.seat .avatar[data-mouth="sad"] .m-a { opacity: 1; transform: none; }
+.seat .avatar[data-tint] .fx-mad { opacity: 0; }
+.seat .avatar[data-tint="red"] .fx-mad { opacity: .2; }
+.seat .avatar[data-tint="blush"] .fx-blush { opacity: 1; }
