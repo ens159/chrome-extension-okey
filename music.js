@@ -3,7 +3,7 @@
 const Music = (() => {
   let ac = null, out = null, bus = null, sends = null, noise = null;
   let playing = false, timer = null, step = 0, bar = 0, nextT = 0, track = 0;
-  let mel = null, arpI = 0, quality = 'good', verb = null, vol = 0.7, hype = false;   // hype: okey kazandırabilirken heyecanlı bölüm     // vol: kullanıcının müzik ses düzeyi (0..1)               // quality: low | good | high (grafik ayarı)
+  let mel = null, arpI = 0, quality = 'good', verb = null, vol = 0.7, hype = false, rate = 1;   // hype: okey kazandırabilirken heyecanlı bölüm     // vol: kullanıcının müzik ses düzeyi (0..1)               // quality: low | good | high (grafik ayarı)
   const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
   const chance = p => Math.random() < p;
   const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -218,17 +218,30 @@ const Music = (() => {
       if (v) drum(k, t + (Math.random() - 0.5) * 0.006, v * (0.85 + Math.random() * 0.2));
     }
     if (T.crackle && !lite && chance(T.crackle)) crackle(t + Math.random() * beat / per);
-    // heyecanlı bölüm: her vuruşta davul, 2. ve 4. vuruşta trampet, sık hi-hat, yükselen arpej ve oktav basla gerilim
-    if (hype) {
-      const half = Math.max(1, per / 2);
-      if (s % per === 0) drum('kick', t, 0.9);
-      if (s === per || s === per * 3) drum('snare', t, 0.75);
-      if (s % half === 0 && s % per !== 0) drum('hat', t, 0.55);
-      if (!lite && s % half === 0) { const up = [...C.n.map(m => m + 12), ...C.n.map(m => m + 24)]; voice('pluck', up[(arpI++) % up.length], t, beat * 0.3, 0.05); }
-      if (s % per === 0) voice('bass', C.b + (s / per % 2 ? 12 : 0), t, beat * 0.45, 0.12);
-      if (s === 0 && bar % 2 === 1 && !lite) { const r = noiseSrc(t, beat * 4), f = filt('bandpass', 800), g = amp(0); s0(r, f, g, t, beat * 4); }
-    }
+    if (hype) excite(T, C, t, s, per, beat / rate, lite);
   }
+  // ---- heyecanlı bölüm: okeyle bitirebilirken hangi parça çalıyorsa onun akorları üstüne biner ----
+  // Hafif parçalar da canlansın diye tempo ortak bir hıza çekilir (bkz. goal), ritim aynı kalır: düm-tek + trampet + sık zil,
+  // sekizlik bas ve üç notalık tırmanan motif. hypeBar: kaçıncı ölçüdeyiz; her iki ölçüde bir katman eklenir.
+  let hypeBar = 0;
+  function excite(T, C, t, s, per, beat, lite) {
+    const half = per / 2, eighth = half >= 1 && s % Math.ceil(half) === 0, q = Math.floor(s / per), on = s % per === 0;
+    if (s === 0) hypeBar++;
+    const top = Math.min(3, hypeBar);
+    if (on) drum('kick', t, 1);
+    if (on && q % 2 === 1) { drum('snare', t, 0.9); drum('rim', t, 0.8); }
+    if (eighth) drum('hat', t, on ? 0.7 : 1.1);
+    if (per === 4 && !lite) { if (s % 4 === 3) drum('shaker', t, 0.8); if (s === 6 || s === 14) drum('tek', t, 0.75); if (s === 10) drum('dum', t, 0.8); }
+    if (eighth) voice('bass', C.b + (on ? 0 : 12), t, beat * 0.4, 0.15);
+    const step8 = Math.floor(s / Math.max(1, half)) % 8, line = [0, 1, 2, 1, 2, 3, 2, 3], up = [...C.n, ...C.n.map(n => n + 12)];
+    if (eighth) voice('pluck', up[line[step8] % up.length] + 12, t, beat * 0.3, 0.062);
+    if (eighth && top >= 2 && !lite) voice('marimba', up[(line[step8] + 2) % up.length] + 12, t, beat * 0.3, 0.05);
+    if (on && top >= 3 && q % 2 === 0) C.n.forEach(n => voice('rhodes', n, t, beat * 0.5, 0.05));
+    if (s >= T.div - per && hypeBar % 2 === 0) drum('snare', t, 0.35 + 0.5 * (s - T.div + per) / per);   // iki ölçüde bir trampet geçişi
+    if (s === 0 && hypeBar % 2 === 1 && !lite) { const r = noiseSrc(t, beat * 4), f = filt('bandpass', 800), g = amp(0); s0(r, f, g, t, beat * 4); }
+  }
+  // o anki parça için hedef hız çarpanı: 60'lık parça da 118 civarına çıkar, hızlı parça en az %12 hızlanır
+  const goal = T => hype ? Math.min(1.7, Math.max(1.12, 118 / T.bpm)) : 1;
   // yükselen gürültü (riser): bant geçiren süzgeç yukarı tarar, ses yavaşça artar
   function s0(src, f, g, t, dur) {
     f.Q.value = 6; f.frequency.setValueAtTime(600, t); f.frequency.exponentialRampToValueAtTime(5000, t + dur);
@@ -237,10 +250,12 @@ const Music = (() => {
   }
   function tick() {
     if (!playing) return;
-    const T = TRACKS[track], unit = 60 / T.bpm * 4 / T.div * (hype ? 0.86 : 1);   // heyecanlı bölümde tempo biraz artar
+    const T = TRACKS[track], unit = 60 / T.bpm * 4 / T.div;
+    if (nextT < ac.currentTime - 0.5) nextT = ac.currentTime + 0.05;       // arka planda geri kaldıysa biriken notaları üst üste çalma
     while (nextT < ac.currentTime + 0.15) {
       schedule(nextT);
-      nextT += unit * (step % 2 === 0 ? 1 + T.swing : 1 - T.swing);
+      rate += Math.max(-0.05, Math.min(0.09, goal(T) - rate));               // hız birkaç vuruşta tırmanır, bitince yumuşakça geri iner
+      nextT += unit / rate * (step % 2 === 0 ? 1 + T.swing : 1 - T.swing);
       if (++step % T.div === 0) bar++;
     }
     timer = setTimeout(tick, 25);
@@ -306,7 +321,11 @@ const Music = (() => {
   return {
     start, stop, setTrack, surprise,
     setQuality: q => { const was = quality; quality = q === 'low' || q === 'high' ? q : 'good'; if (ac && was !== quality && quality !== 'low') setIR(); },
-    setHype: on => { hype = !!on; },
+    setHype: on => {
+      if (hype === !!on) return; hype = !!on; hypeBar = 0;
+      if (hype && playing) { const t = Math.max(ac.currentTime, nextT); drum('kick', t, 1.2); drum('snare', t, 0.9); const r = noiseSrc(t, 0.9), f = filt('highpass', 5200), g = amp(0); r.connect(f).connect(g); route(g, 'hi'); hit(g, t, 0.09, 0.9); }   // giriş vuruşu: değişim hemen duyulsun
+      if (out && ac && playing) out.gain.setTargetAtTime(0.32 * vol / 0.7 * (hype ? 1.18 : 1), ac.currentTime, 0.2);
+    },
     current: () => track,
     info: () => ({ name: TRACKS[track].name, mood: TRACKS[track].mood }),
     isPlaying: () => playing,
