@@ -411,7 +411,7 @@ async function newGame(cancelable = true, preset = null, kind = 'new') {
   const taken = (await Store.list().catch(() => [])).map(sv => sv.name);   // liste okunamazsa geçiş kartı ekranda kalmasın
   deal(pick.level, bots, match);
   cur = { id: Store.newId(), name: Store.randomName(taken), created: Date.now() };
-  Store.setCurrent(cur.id); showTitle(); next();
+  Store.bg(Store.setCurrent(cur.id)); showTitle(); next();
   if (tr) tr.reveal();
   dealIn(tr ? PT_HOLD + 880 : 0);                                                  // taşlar sayfa çekilirken ıstakaya iner
   return true;
@@ -439,12 +439,12 @@ function openSave(sv) {
     if (S.hands[0].some(t => t.s == null)) layout();
     else S.hands[0].forEach(t => { t.r = t.s >= 16 ? 1 : 0; t.x = t.s % 16; delete t.s; });
   }
-  Store.setCurrent(cur.id); showTitle(); next();
+  Store.bg(Store.setCurrent(cur.id)); showTitle(); next();
 }
 // Kayıt: el sürerken ve maç sürerken (el bitmiş, "Sonraki El" bekleniyor olsa da) tutulur.
 // Maç bitince tam kayıt silinir; özeti istatistiklerde kalır (biten oyunlar depolamada birikmesin).
 const live = () => !!S && (!S.over || !!(S.match && !S.match.done));
-function save() { return cur && S && !tut && live() ? Store.put({ ...cur, updated: Date.now(), state: S }) : Promise.resolve(); }
+function save() { return cur && S && !tut && live() ? Store.bg(Store.put({ ...cur, updated: Date.now(), state: S })) : Promise.resolve(); }
 // El bitti: özeti istatistiklere ekle (el başına bir kez). Maç bittiyse tam kaydı sil.
 function recordEnd() {
   if (!S || !S.over || S.recorded || !cur || tut) return;
@@ -453,8 +453,8 @@ function recordEnd() {
   const okey = l ? l.okey : !!(fin && Okey.isOk(fin, S.okey));
   const pairs = l ? l.pairs : !!(w >= 0 && fin && Okey.isPairHand(S.hands[w], S.okey));
   const how = w < 0 ? '' : okey && pairs ? 'both' : okey ? 'okey' : pairs ? 'pairs' : '';
-  Store.addHistory({ t: Date.now(), lv: S.level || 'normal', w, who: w > 0 ? who(w).name : null, moves: S.moves || null, how, len: S.match ? S.match.len : null, pts: l ? l.pts : 0, mid: cur.id });
-  if (!S.match || S.match.done) { Store.remove(cur.id); Store.setCurrent(null); }
+  const kept = Store.addHistory({ t: Date.now(), lv: S.level || 'normal', w, who: w > 0 ? who(w).name : null, moves: S.moves || null, how, len: S.match ? S.match.len : null, pts: l ? l.pts : 0, mid: cur.id });
+  if (!S.match || S.match.done) { const id = cur.id; Store.bg(kept.then(() => Store.remove(id)).then(() => Store.currentId()).then(c => c === id && Store.setCurrent(null))); } else Store.bg(kept);   // özet yazılmadan kayıt silinmez
 }
 // Açılışta: eski sürümlerden kalan bitmiş tam kayıtları özete çevir ve sil (süren maçın bitmiş eli dokunulmaz)
 async function archiveFinished() {
@@ -953,7 +953,7 @@ async function awardLP() {
     m.lp = { place, delta: after - before, raw: delta, before, after };     // yazmadan önce işaretle: beklerken ikinci kez girilmesin
     try { await League.save(lg); } catch (e) { m.lp = null; throw e; }
     LG = lg;
-    Store.addMatch({ t: Date.now(), lv: mine.level, len: m.len, place, lp: after - before, after, hands: m.hand, scores: m.scores.slice() });
+    Store.bg(Store.addMatch({ t: Date.now(), lv: mine.level, len: m.len, place, lp: after - before, after, hands: m.hand, scores: m.scores.slice() }));
     if (S === mine) { freshLP = m.lp; render(); }
   } catch (e) { console.error(e);
   } finally { if (awarding === m) awarding = null; }                        // depolama hatasında takılı kalmasın
@@ -1219,8 +1219,9 @@ let handMade = false;
 // İlk açılış: daha önce dil seçilmediyse sor. Tarayıcı dili önceden seçili; üstüne gelinen dilde başlık önizlenir.
 async function askLanguage() {
   let saved = null; try { saved = localStorage.getItem('okey.lang'); } catch (e) {}
-  const st = await Store.get('settings');
-  if (saved || (st.settings && st.settings.lang)) return;
+  if (saved) return;
+  const st = await Store.get('settings').catch(() => ({}));
+  if (st.settings && st.settings.lang) return;
   const box = $('lang-first'), title = $('lang-first-title'), btns = box.querySelectorAll('[data-lang]');
   btns.forEach(b => {
     b.classList.toggle('sel', b.dataset.lang === I18N.lang());
@@ -1366,8 +1367,8 @@ async function gameWindow() {                                             // aç
 async function popOut() {
   clearTimeout(timer); await save();                                      // pencere kaldığı yerden devam etsin
   const id = await gameWindow();
-  if (id != null) await chrome.windows.update(id, { focused: true });
-  else await chrome.windows.create({ url: chrome.runtime.getURL('game.html?win=1'), type: 'popup', width: 800, height: 660, focused: true });
+  const had = id != null && await chrome.windows.update(id, { focused: true }).catch(() => null);   // pencere o arada kapanmış olabilir
+  if (!had) await chrome.windows.create({ url: chrome.runtime.getURL('game.html?win=1'), type: 'popup', width: 800, height: 660, focused: true });
   window.close();
 }
 function fit() {                                                          // masayı pencereye sığdır
@@ -1644,12 +1645,12 @@ document.querySelectorAll('.lens, .seg, .levels').forEach(glassify);
 (async () => {                                                            // açılışta son oyuna kaldığı yerden devam
   if (!WIN && typeof chrome !== 'undefined' && chrome.windows) {          // oyun zaten pencerede açıksa ona geç
     const id = await gameWindow().catch(() => null);
-    if (id != null) { chrome.windows.update(id, { focused: true }); window.close(); return; }
+    if (id != null) { if (await chrome.windows.update(id, { focused: true }).catch(() => null)) { window.close(); return; } }
   }
   await askLanguage();                                                    // ilk açılışta dil sorulur
   try { await Store.migrate(Okey.validState); await archiveFinished(); } catch (e) { console.error(e); }   // eski kayıt taşınamazsa da oyun açılsın
   LG = await League.load(); renderRank();
-  const id = await Store.currentId(), sv = id && await Store.load(id);
+  let sv = null; try { const id = await Store.currentId(); sv = id && await Store.load(id); } catch (e) { console.error(e); }   // okunamazsa boş ekran yerine yeni maç sorulur, eski kayıt listede durur
   const ok = sv && Okey.validState(sv.state) && !(sv.state.over && !sv.state.match);   // maç öncesinden kalma bitmiş oyun açılmaz
   if (!Tutorial.seen()) Tutorial.start(ok ? sv.id : null);                 // ilk açılış: dilden sonra rehber, sonunda oyuna geçilir
   else { if (ok) openSave(sv); setTimeout(Greet.check, 250); if (!ok) await newGame(false); }   // özel gün karşılaması: rehber sürüyorsa bitince (Tutorial.end)

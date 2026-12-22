@@ -5,7 +5,7 @@ const DEF = { theme: 'classic', gfx: 'good', rack: '3d', tools: 'on', season: 'o
 let settings = { ...DEF };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('okey.settings'))); } catch (e) {}   // ilk boyamada titreme olmasın
 apply();
-Store.get('settings').then(r => { if (r.settings) { settings = { ...DEF, ...r.settings }; apply(); } });
+Store.get('settings').then(r => { if (r.settings) { settings = { ...DEF, ...r.settings }; apply(); } }).catch(() => {});
 
 function apply() {
   if (settings.theme === 'retro') settings.theme = 'oak';                 // Retro kaldırıldı, yerine Meşe denemesi
@@ -39,7 +39,7 @@ function setOpt(key, v, from) {
   if (settings[key] === v) return;
   if (key === 'theme' || key === 'season') reveal(() => { settings[key] = v; apply(); }, from); else { settings[key] = v; apply(); }
   settings[key] = v;                                                       // geçiş kareyi beklerken de doğru değer kaydedilsin
-  Store.set({ settings });
+  Store.bg(Store.set({ settings }));
   try { localStorage.setItem('okey.settings', JSON.stringify(settings)); } catch (e) {}
 }
 

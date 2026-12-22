@@ -3,7 +3,7 @@
 // Sahne bir tıkla geçilir, sonunda çubuktaki gün yazısına doğru küçülür. Grafik "Düşük"te ve "hareketi azalt"ta duran resim olarak gösterilir.
 const Greet = (() => {
   const P = (d, c, k = '') => `<path d="${d}" fill="${c}" ${k}/>`, C = (x, y, r, c, k = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" ${k}/>`;
-  const R = (x, y, w, h, c, r = 0, k = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}" ${k}/>`, E = (x, y, a, b, c, k = '') => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${c}" ${k}/>`;
+  const R = (x, y, w, h, c, r = 0, k = '') => `<rect x="${x}" y="${y}" width="${Math.max(0, w)}" height="${Math.max(0, h)}" rx="${r}" fill="${c}" ${k}/>`, E = (x, y, a, b, c, k = '') => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${c}" ${k}/>`;
   const L = (d, c, w = 3, k = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${k}/>`;
   const at = (x, y, s, inner) => `<g transform="translate(${x} ${y}) scale(${s})">${inner}</g>`;
   // hareketli parça: ad, gecikme (sn), süre, ek değişkenler
