@@ -34,93 +34,98 @@ const CHARS = [
   { name: 'Derya', shirt: '#5b4fa3',   at: "Derya'da",   bg: '#b59be3', skin: '#f5cba7', hair: 'bun',   hc: '#e3c169', lips: true, blush: true },
   { name: 'Tarık', shirt: '#e07b39',   at: "Tarık'ta",   bg: '#5c9ee8', skin: '#c68a5e', hair: 'curly', hc: '#4a2c1a', face: 'beard', fc: '#4a2c1a', nose: 'hook' },
 ];
-const INK = 'stroke="#22160f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
-const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
+// Portreler: dış kontur yok; biçimi düz renk alanları, sağ yandan düşen tek gölge ve küçük parıltılar verir.
+// Sınıflar (.el .er .bl .br .m-n .m-h .m-a .pupil .fx-*) aynı kaldı: ifadeler ve bakış CSS'ten sürülür.
+const mix = (a, b, k) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
 function faceSVG(c, seat) {
-  // Çizgi dili: dış hat kalın (2.1), iç detaylar ince (1.5), mürekkep sıcak koyu kahve. Ten ve zemin gölgeli.
-  const K = '#2a1a12', OUT = `stroke="${K}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"`, IN = `stroke="${K}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"`;
-  const H = c.hc, D = shade(H, 0.72), HL = shade(H, 1.6), sk = c.skin, skD = shade(sk, 0.86), skL = shade(sk, 1.06), sc = c.hair === 'scarf';
-  const fem = !!(c.lips || c.earring || sc || c.hair === 'bun' || c.hair === 'long');
-  const shirt = c.shirt || shade(c.bg, 0.55), id = `s${seat}`;
-  const defs = `<defs><clipPath id="fc${seat}"><circle cx="24" cy="24" r="23"/></clipPath><clipPath id="sh${seat}"><path d="M5 50 C6.5 41.5 13.5 38 24 38 C34.5 38 41.5 41.5 43 50 Z"/></clipPath>` +
-    `<radialGradient id="bg${id}" cx=".5" cy=".35" r=".75"><stop offset="0" stop-color="${shade(c.bg, 1.18)}"/><stop offset="1" stop-color="${shade(c.bg, 0.82)}"/></radialGradient>` +
-    `<radialGradient id="sk${id}" cx=".42" cy=".36" r=".8"><stop offset="0" stop-color="${skL}"/><stop offset=".7" stop-color="${sk}"/><stop offset="1" stop-color="${skD}"/></radialGradient></defs>`;
-  const SK = `url(#sk${id})`;
-  let back = '', front = '', facial = '', specs = '', extra = '';
-  // gövde: omuzlar + yaka
-  // gövde: gömlek + (varsa) desen, yaka türü ve boyun aksesuarı. c.acc: kültüre göre aksesuar listesi (localChar)
+  const INKC = '#2b1a14', H = c.hc, D = mix(H, '#1a0c10', 0.28), HL = mix(H, '#ffe9c8', 0.32), sk = c.skin, skD = mix(sk, '#a5452f', 0.24), skL = mix(sk, '#fff3dc', 0.35);
+  const sc = c.hair === 'scarf', fem = c.fem ?? !!(c.lips || c.earring || sc || c.hair === 'bun' || c.hair === 'long'), bob = c.hair === 'short' && fem;
+  const shirt = c.shirt || mix(c.bg, '#1a1020', 0.45), sD = mix(shirt, '#1a1020', 0.24), id = `s${seat}`, bg = mix(c.bg, '#d9c4a0', 0.24);
+  const L = (d, col, w = 1.2, x = '') => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
+  const P = (d, col, x = '') => `<path d="${d}" fill="${col}" ${x}/>`;
   const acc = c.acc || [], has = a => acc.includes(a);
-  const SHIRT = 'M5 50 C6.5 41.5 13.5 38 24 38 C34.5 38 41.5 41.5 43 50 Z';
+  const BODY = 'M2 50 C3 43.6 10 41.8 18.6 39.8 L29.4 39.8 C38 41.8 45 43.6 46 50 Z';
+  const FACE = 'M13 22.5 C13 12.5 35 12.5 35 22.5 L34.8 28 C34.4 35.4 29.4 40 24 40 C18.6 40 13.6 35.4 13.2 28 Z';
+  const defs = `<defs><clipPath id="fc${id}"><circle cx="24" cy="24" r="24"/></clipPath><clipPath id="sh${id}"><path d="${BODY}"/></clipPath><clipPath id="fa${id}"><path d="${FACE}"/></clipPath>` +
+    `<radialGradient id="bg${id}" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="${mix(bg, '#fff4dc', 0.3)}"/><stop offset="1" stop-color="${mix(bg, '#2a1626', 0.24)}"/></radialGradient>` +
+    (c.cut ? `<clipPath id="hc${id}"><path d="M-2 52 V${c.cut[0] + 12} C4 ${c.cut[0] + 9} 8.6 ${c.cut[0] + 4} 11 ${c.cut[0] - 1.5} L37 ${c.cut[1] - 1.5} C39.4 ${c.cut[1] + 4} 44 ${c.cut[1] + 9} 50 ${c.cut[1] + 12} V52 Z"/></clipPath>` : '') +
+    (sc ? `<clipPath id="ho${id}"><path d="M24 7 C34.6 7 39 14.6 38.4 25 C38 33 40.6 41 43 50 L5 50 C7.4 41 10 33 9.6 25 C9 14.6 13.4 7 24 7 Z"/></clipPath>` : '') + '</defs>';
+  const under = s => c.cut && s ? `<g clip-path="url(#hc${id})">${s}</g>` : s;   // şapkanın altından çıkan saç (costumes.js, FIT)
+  const wear = (c.bodyArt || '').replaceAll('class="in"', `clip-path="url(#${sc ? 'ho' : 'sh'}${id})"`);
+  // ---- gövde: omuz, yaka, desen, boyun aksesuarı ----
   let pattern = '';
-  if (has('stripes')) pattern = `<g clip-path="url(#sh${seat})" stroke="#f4f1ea" stroke-width="1.6">${[41, 44.2, 47.4].map(y => `<path d="M4 ${y} H44"/>`).join('')}</g>`;
-  if (has('check')) pattern = `<g clip-path="url(#sh${seat})" stroke="#fff" stroke-width=".9" opacity=".45">${[12, 17, 22, 27, 32, 37].map(x => `<path d="M${x} 36 V50"/>`).join('')}${[41.5, 45.5].map(y => `<path d="M4 ${y} H44"/>`).join('')}</g>`;
-  let collar = `<path d="M19 38.6 L24 44 L29 38.6" fill="none" ${IN}/>`;
-  if (has('mandarin')) collar = `<path d="M19.6 38.2 Q24 40.2 28.4 38.2 L28.4 40.6 Q24 42.6 19.6 40.6 Z" fill="${shade(shirt, 0.8)}" ${IN}/><circle cx="24" cy="44.4" r=".9" fill="${shade(shirt, 1.5)}"/><circle cx="24" cy="47.4" r=".9" fill="${shade(shirt, 1.5)}"/>`;
-  if (has('kimono')) collar = `<path d="M17.5 38.8 L25.5 50 L22.2 50 L16 40.4 Z" fill="#f4efe4" ${IN}/><path d="M30.5 38.8 L22.5 50 L25.8 50 L32 40.4 Z" fill="#f4efe4" ${IN}/><path d="M14 46.8 H34" stroke="${shade(shirt, 0.6)}" stroke-width="2.4"/>`;
+  if (has('stripes')) pattern = `<g clip-path="url(#sh${id})" stroke="#f4f1ea" stroke-width="1.5">${[42.6, 45.6, 48.6].map(y => `<path d="M0 ${y} H48"/>`).join('')}</g>`;
+  if (has('check')) pattern = `<g clip-path="url(#sh${id})" stroke="#fff" stroke-width=".9" opacity=".35">${[7, 12, 17, 31, 36, 41].map(x => `<path d="M${x} 38 V50"/>`).join('')}${[43.6, 47.2].map(y => `<path d="M0 ${y} H48"/>`).join('')}</g>`;
+  let collar = P('M18.4 39.6 L24 45.6 L20.4 48 L16 41 Z', mix(shirt, '#ffffff', 0.26)) + P('M29.6 39.6 L24 45.6 L27.6 48 L32 41 Z', mix(shirt, '#ffffff', 0.14));
+  if (has('mandarin')) collar = P('M18.6 38.8 Q24 42 29.4 38.8 L29.6 41.6 Q24 44.8 18.4 41.6 Z', mix(shirt, '#ffffff', 0.18)) + [45.6, 48.2].map(y => `<circle cx="24" cy="${y}" r=".9" fill="${mix(shirt, '#ffe9b0', 0.6)}"/>`).join('');
+  if (has('kimono')) collar = P('M30.4 39 L20 50 L23.6 50 L32.6 40.6 Z', '#e4dccb') + P('M17.6 39 L28 50 L24.4 50 L15.4 40.6 Z', '#f6f1e6');
   let neck = '';
-  if (has('tie')) neck = `<path d="M22.9 39.4 H25.1 L25.7 41.2 L24 47.6 L22.3 41.2 Z" fill="#7a2230" ${IN} stroke-width="1"/>`;
-  if (has('pearls')) neck = [16.5, 18.8, 21.2, 23.6, 26, 28.4, 30.8].map((x, k) => `<circle cx="${x + 0.4}" cy="${39.6 + Math.abs(k - 3) * -0.45 + 1.4}" r="1.05" fill="#fbf8f2" stroke="#b9b1a3" stroke-width=".4"/>`).join('');
-  if (has('scarf')) neck = `<path d="M18.2 37.4 Q24 41.4 29.8 37.4 L29.4 40.2 Q24 43.6 18.6 40.2 Z" fill="${c.scarfc || '#c8303a'}" ${IN}/><path d="M25.5 40.8 l2.2 5.4 l-2.6 .6 Z" fill="${c.scarfc || '#c8303a'}" ${IN} stroke-width="1"/>`;
-  const body = `<path d="${SHIRT}" fill="${shirt}" ${OUT}/>${pattern}` +
-    `${collar}<path d="M20.5 36 h7 v3 q-3.5 2.5 -7 0 Z" fill="${skD}"/>${neck}`;
-  if (c.hair === 'bun' || c.hair === 'long') back += `<path d="M9.5 36 C7.5 16 15 10.5 24 10.5 C33 10.5 40.5 16 38.5 36 C38 41 35 42 33 41 L15 41 C13 42 10 41 9.5 36 Z" fill="${H}" ${OUT}/>`;
-  if (c.hair === 'bun') back += `<circle cx="24" cy="8.3" r="5.2" fill="${H}" ${OUT}/><path d="M21.5 6.5 q2.5 -1.8 5 0" fill="none" stroke="${HL}" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>`;
-  if (c.hair === 'curly') back += [[12, 22], [14, 15], [19.5, 10.5], [28.5, 10.5], [34, 15], [36, 22]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="${H}" ${OUT}/>`).join('');
-  if (sc) back += `<path d="M7.5 48 L7.5 28 C7.5 13 15 6.5 24 6.5 C33 6.5 40.5 13 40.5 28 L40.5 48 Z" fill="${H}" ${OUT}/><path d="M12 40 q12 6 24 0" fill="none" stroke="${D}" stroke-width="1.4" opacity=".7"/>`;
-  const ears = sc || c.hair === 'long' || c.hair === 'bun' ? '' :
-    `<g><circle cx="11" cy="28" r="3.3" fill="${sk}" ${OUT}/><path d="M10.6 26.6 q1.4 1.4 0 2.8" fill="none" ${IN} stroke-width="1.1"/></g>` +
-    `<g><circle cx="37" cy="28" r="3.3" fill="${sk}" ${OUT}/><path d="M37.4 26.6 q-1.4 1.4 0 2.8" fill="none" ${IN} stroke-width="1.1"/></g>`;
-  const faceEl = sc ? `<ellipse cx="24" cy="28" rx="11.5" ry="13.2" fill="${SK}" ${OUT}/>` : `<ellipse cx="24" cy="27" rx="13" ry="14.5" fill="${SK}" ${OUT}/>`;
-  const jaw = `<path d="M14 34 Q24 44.5 34 34 Q33 40 24 41 Q15 40 14 34 Z" fill="${skD}" opacity=".45"/>`;   // çene altı gölgesi
-  const shine = (d) => `<path d="${d}" fill="none" stroke="${HL}" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>`;
-  if (c.hair === 'bald') front += `<path d="M11.6 26 C10.5 18 14.5 14 18.5 14.5 L17.5 21 Z" fill="${H}"/><path d="M36.4 26 C37.5 18 33.5 14 29.5 14.5 L30.5 21 Z" fill="${H}"/><ellipse cx="20.5" cy="16.5" rx="3.6" ry="1.7" fill="#fff" opacity=".5" transform="rotate(-12 20.5 16.5)"/>`;
-  if (c.hair === 'short' || c.hair === 'curly') front += `<path d="M11 25 C10 13 17 9.5 24 9.5 C31 9.5 38 13 37 25 C35 18 31 15.5 24 15.5 C17 15.5 13 18 11 25 Z" fill="${H}" ${c.hair === 'short' ? OUT : ''}/>` + shine('M16 13.5 q5 -2.6 10 -1.6');
-  if (c.hair === 'bun' || c.hair === 'long') front += `<path d="M12.2 25 C12.5 16 19 13.5 26 14 C22 17 17.5 20.5 12.2 25 Z" fill="${H}"/><path d="M35.8 25 C35.5 17.5 31.5 14.3 26 14 C29.5 16.5 33 19.5 35.8 25 Z" fill="${H}"/>` + shine('M15.5 15 q4 -2.6 8.5 -2.4');
-  if (c.hair === 'spiky') front += `<path d="M11 24 L11.5 13.5 L15.5 16.5 L17.5 8.5 L21.5 13.5 L24.5 6.5 L27.5 12.5 L31.5 8.5 L32.5 15.5 L36.8 13.5 L37 24 C34 18 30 16 24 16 C18 16 14 18 11 24 Z" fill="${H}" ${OUT}/>` + shine('M19 12.5 l2.2 2.4 M25 10 l1.4 3');
-  if (c.hair === 'cap') front += `<path d="M10.5 22 C10.5 12.5 17 9.5 25 9.5 C33 9.5 37.8 13.5 37.8 20.5 L37.8 22 Z" fill="${H}" ${OUT}/><path d="M24.5 9.6 v11.5" fill="none" ${IN} opacity=".5"/><path d="M8 22.2 Q24 17.5 40 22.2 Q38.5 25 24 24 Q9.5 25 8 22.2 Z" fill="${D}" ${OUT}/>` + shine('M14 15 q5 -3.5 10 -3.6');
-  if (c.hair === 'beanie') front += `<circle cx="24" cy="6.5" r="3.6" fill="#f4f1ea" ${OUT}/><path d="M10.5 21 C10.5 11 17 8 24 8 C31 8 37.5 11 37.5 21 Z" fill="${H}" ${OUT}/><path d="M15 19 v-6 M19.5 19 v-8 M24 19 v-9 M28.5 19 v-8 M33 19 v-6" fill="none" stroke="${D}" stroke-width="1.2" opacity=".6"/><rect x="9.5" y="18" width="29" height="5.5" rx="2.5" fill="${D}" ${OUT}/>`;
-  if (sc) front += `<path d="M12.5 24 C13 16 18 13 24 13 C30 13 35 16 35.5 24 C33 19 29 17 24 17 C19 17 15 19 12.5 24 Z" fill="${D}"/><circle cx="16" cy="10.5" r="1.4" fill="#fff" opacity=".75"/><circle cx="31" cy="11" r="1.4" fill="#fff" opacity=".75"/><circle cx="23.5" cy="9" r="1.1" fill="#fff" opacity=".6"/>`;
-  if (has('beret')) front += `<g transform="rotate(-10 22 12)"><ellipse cx="22" cy="12.2" rx="12.5" ry="4.8" fill="${c.beretc || '#2b3446'}" ${OUT}/><path d="M22 7.4 v-2.2" fill="none" ${IN}/></g>`;
-  if (has('hairpin')) front += `<path d="M29.5 3.5 L18.5 12" stroke="#c9952f" stroke-width="1.5" stroke-linecap="round"/><circle cx="29.8" cy="3.3" r="1.7" fill="#d8352a" ${IN} stroke-width=".8"/><path d="M30.5 5 l1.4 3.2 M29.2 5.2 l.2 3.4" stroke="#d8352a" stroke-width=".9" stroke-linecap="round"/>`;
-  if (has('clip')) front += `<rect x="29" y="15.2" width="5.6" height="2.2" rx="1.1" fill="#ef7aa8" ${IN} stroke-width=".8" transform="rotate(-24 31.8 16.3)"/>`;
-  if (has('shades')) front += `<path d="M14.5 13.6 Q24 10.2 33.5 13.6" fill="none" ${IN}/><ellipse cx="18.6" cy="13.4" rx="3.4" ry="2.2" fill="#24201c" ${IN} stroke-width="1"/><ellipse cx="29.4" cy="13.4" rx="3.4" ry="2.2" fill="#24201c" ${IN} stroke-width="1"/><path d="M17 12.6 l1.6 -.6 M27.8 12.6 l1.6 -.6" stroke="#fff" stroke-width=".8" opacity=".6"/>`;
-  const F = c.fc || H;
-  if (c.face === 'beard') facial = `<path d="M11.4 29.5 C12 38.5 18 42 24 42 C30 42 36 38.5 36.6 29.5 C33 33.4 30 34.4 24 34.4 C18 34.4 15 33.4 11.4 29.5 Z" fill="${F}" ${OUT}/><path d="M17 37 q1.5 1.6 3 2 M28 39 q1.6 -.6 3 -2" fill="none" stroke="${shade(F, 0.75)}" stroke-width="1.1" stroke-linecap="round"/>`;
-  if (c.face === 'stubble') facial = `<path d="M11.8 30 C12.5 38.5 18 41.5 24 41.5 C30 41.5 35.5 38.5 36.2 30 C33 34 30 35 24 35 C18 35 15 34 11.8 30 Z" fill="${F}" opacity=".28"/>`;
-  if (c.face === 'goatee') facial = `<path d="M20.5 40 Q24 45.5 27.5 40 Q24 41.6 20.5 40 Z" fill="${F}" ${IN}/>`;
-  const mus = c.face === 'mustache' ? `<path d="M14.5 34.5 Q19 30.5 24 33.2 Q29 30.5 33.5 34.5 Q29 36.6 24 35 Q19 36.6 14.5 34.5 Z" fill="${F === H ? '#24160f' : F}" ${IN}/>` : '';
-  if (c.glasses === 'round') specs = `<circle cx="19" cy="26.5" r="4" fill="#fff" fill-opacity=".18" ${IN}/><circle cx="29" cy="26.5" r="4" fill="#fff" fill-opacity=".18" ${IN}/><path d="M23 26.2 h2" fill="none" ${IN}/><path d="M16.6 24.6 l1.6 -1" stroke="#fff" stroke-width="1" opacity=".8"/><path d="M26.6 24.6 l1.6 -1" stroke="#fff" stroke-width="1" opacity=".8"/>`;
-  if (c.glasses === 'square') specs = `<rect x="14.4" y="23" width="9" height="7" rx="1.8" fill="#fff" fill-opacity=".18" ${IN}/><rect x="24.6" y="23" width="9" height="7" rx="1.8" fill="#fff" fill-opacity=".18" ${IN}/><path d="M23.4 25.6 h1.2" fill="none" ${IN}/><path d="M15.8 24.6 l2 -.8 M26 24.6 l2 -.8" stroke="#fff" stroke-width="1" opacity=".8"/>`;
-  if (c.earring) extra += `<circle cx="12.3" cy="33" r="1.7" fill="#f2c230" ${IN} stroke-width="1"/><circle cx="11.8" cy="32.5" r=".5" fill="#fff"/>`;
-  // gözler: göz akı + bebek (.pupil bakışla kayar) + ışık parıltısı; kadınlarda kirpik
-  const eye = (cls, x) => c.eyes === 'arc'
-    ? `<path class="${cls}" d="M${x - 2} 28.5 q2 -1.8 4 0" fill="none" ${IN} stroke-width="1.8"/>`
-    : c.glasses                                                           // gözlükte göz akı camı doldurup tuhaf duruyordu: yalnızca bebek
-    ? `<g class="${cls}"><g class="pupil"><circle cx="${x}" cy="26.7" r="1.7" fill="#24160f"/><circle cx="${x + 0.55}" cy="26.1" r=".55" fill="#fff"/></g></g>`
-    : `<g class="${cls}"><ellipse cx="${x}" cy="26.7" rx="2.3" ry="2.6" fill="#fff" ${IN} stroke-width="1.1"/>` +
-      `<g class="pupil"><circle cx="${x}" cy="27" r="1.45" fill="#24160f"/><circle cx="${x + 0.5}" cy="26.4" r=".5" fill="#fff"/></g>` +
-      (fem ? `<path d="M${x - 2.5} 25.2 l-1 -.9 M${x + 2.5} 25.2 l1 -.9" fill="none" ${IN} stroke-width="1.1"/>` : '') + `</g>`;
-  const eyes = eye('el', 19) + eye('er', 29);
-  const by = c.glasses ? 20.6 : 21.6, bc = sc ? '#4a2c1a' : shade(H === '#e8b83a' || H === '#e3c169' ? '#8a6420' : H, 0.85), bw = fem ? 1.8 : 2.6;
-  const brows = `<path class="bl" d="M15.6 ${by + 0.6} q2.9 -1.9 5.8 -0.6" fill="none" stroke="${bc}" stroke-width="${bw}" stroke-linecap="round"/><path class="br" d="M32.4 ${by + 0.6} q-2.9 -1.9 -5.8 -0.6" fill="none" stroke="${bc}" stroke-width="${bw}" stroke-linecap="round"/>`;
-  const nose = c.nose === 'round' ? `<ellipse cx="24" cy="31" rx="3" ry="2.6" fill="${shade(sk, 0.9)}" ${IN}/><ellipse cx="23" cy="30.2" rx=".9" ry=".6" fill="#fff" opacity=".5"/>`
-    : c.nose === 'hook' ? `<path d="M24 27.5 q3.2 4 -0.4 5.2" fill="none" ${IN}/><path d="M22.4 32.4 q.6 .5 1.2 .2" fill="none" ${IN} stroke-width="1.1"/>`
-    : `<path d="M22.8 30.6 q1.2 1.1 2.4 0" fill="none" ${IN}/>`;
-  const my = c.face === 'mustache' ? 38.2 : 36.2, lc = c.lips ? '#c8303a' : K;
-  const mouths = `<path class="m-n" d="M20.8 ${my} Q24 ${my + 2.6} 27.2 ${my}" fill="none" stroke="${lc}" stroke-width="2" stroke-linecap="round"/>` +
-    `<g class="m-h"><path d="M19.4 ${my - 1} Q24 ${my + 6.2} 28.6 ${my - 1} Z" fill="#6e1c1c" stroke="${lc}" stroke-width="1.8" stroke-linejoin="round"/>` +
-    `<path d="M20.4 ${my - 0.6} Q24 ${my + 0.9} 27.6 ${my - 0.6} L27.2 ${my - 0.9} L20.8 ${my - 0.9} Z" fill="#fff"/><ellipse cx="24" cy="${my + 3.1}" rx="2.3" ry="1.2" fill="#e5636a"/></g>` +
-    `<path class="m-a" d="M20.8 ${my + 1.8} Q24 ${my - 0.9} 27.2 ${my + 1.8}" fill="none" stroke="${lc}" stroke-width="2" stroke-linecap="round"/>`;
-  const blush = `<g class="${c.blush ? 'cheeks' : 'fx-blush'}"><ellipse cx="15.6" cy="31.6" rx="2.6" ry="1.7" fill="#ef6f62" opacity=".5"/><ellipse cx="32.4" cy="31.6" rx="2.6" ry="1.7" fill="#ef6f62" opacity=".5"/></g>`;
-  return `<svg viewBox="0 0 48 48">${defs}<g clip-path="url(#fc${seat})">` +
-    `<circle cx="24" cy="24" r="24" fill="url(#bg${id})"/><g class="head">${back}${body}${ears}${faceEl}${jaw}<ellipse class="fx-mad" cx="24" cy="23" rx="11" ry="9" fill="#e0242b"/>` +
-    `${front}${blush}${facial}${brows}<g class="eyes">${eyes}</g>${specs}${nose}${mouths}${mus}${extra}` +
-    `<g class="fx-cool"><path d="M13.6 24.6 Q24 22.6 34.4 24.6" fill="none" stroke="#111" stroke-width="1.4"/><path d="M14 24.4 h9 l-.6 4.4 q-4 2 -7.8 0 Z M25 24.4 h9 l-.6 4.4 q-4 2 -7.8 0 Z" fill="#15181c" stroke="#111" stroke-width=".8"/><path d="M15.6 25.4 l2.4 0 M26.6 25.4 l2.4 0" stroke="#fff" stroke-width=".9" opacity=".55"/></g></g></g></svg>`;
+  if (has('tie')) neck = P('M22.7 43.6 H25.3 L26 50 H22 Z', '#8d2534');
+  if (has('pearls')) neck = [16.8, 19, 21.4, 24, 26.6, 29, 31.2].map((x, k) => `<circle cx="${x}" cy="${44.2 - Math.abs(k - 3) ** 1.6 * 0.55}" r="1.15" fill="#fbf6ec"/>`).join('');
+  if (has('scarf')) { const s = c.scarfc || '#c8303a'; neck = P('M16.4 39 Q24 44 31.6 39 L31.2 42.6 Q24 47 16.8 42.6 Z', s) + P('M26 43.6 L29.6 50 L25 50 L23.6 44.4 Z', mix(s, '#1a1020', 0.2)); }
+  const body = P(BODY, shirt) + pattern + `<g clip-path="url(#sh${id})">${P('M31 38 L48 38 L48 50 L34 50 Z', sD, 'opacity=".55"')}</g>` +
+    P('M19.6 34 H28.4 V40 Q24 44.6 19.6 40 Z', skD) + collar + neck;
+  // ---- saç: arka ----
+  const curls = pts => pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${H}"/>`).join('');
+  let back = '', front = '', facial = '', specs = '', extra = '';
+  if (c.hair === 'long') back = P('M10.4 45 C8 32 7.6 9 24 9 C40.4 9 40 32 37.6 45 C35 47.4 31 46.4 30 43 L18 43 C17 46.4 13 47.4 10.4 45 Z', D);
+  if (c.hair === 'bun') back = `<circle cx="24" cy="7.8" r="5.6" fill="${H}"/>` + L('M20.8 7 q3 -2.8 6 -.6', HL, 1, 'opacity=".6"') + P('M12.2 25 C10 15 14.6 9.6 24 9.6 C33.4 9.6 38 15 35.8 25 Z', D);
+  if (bob) back = P('M10.4 34 C8 15 14 8.6 24 8.6 C34 8.6 40 15 37.6 34 C36.6 37.4 32.6 37 31.6 34 L16.4 34 C15.4 37 11.4 37.4 10.4 34 Z', D);
+  if (c.hair === 'curly') back = curls(fem && c.cut ? [[14, 17, 2.8], [12, 21.6, 3.9], [10.4, 27.6, 4.5], [11.8, 33.8, 4.4], [34, 17, 2.8], [36, 21.6, 3.9], [37.6, 27.6, 4.5], [36.2, 33.8, 4.4]] : fem ? [[11, 30, 4.6], [9.6, 23.6, 5], [12, 16.6, 5.4], [36, 16.6, 5.4], [38.4, 23.6, 5], [37, 30, 4.6]] : [[12.4, 21, 4], [13, 16, 4.6], [35, 16, 4.6], [35.6, 21, 4]]);
+  const ears = sc || bob || c.hair === 'long' || (c.hair === 'curly' && fem) ? '' :
+    `<ellipse cx="12.8" cy="27" rx="2.5" ry="3.1" fill="${sk}"/><ellipse cx="35.2" cy="27" rx="2.5" ry="3.1" fill="${skD}"/>` + L('M12.2 25.8 q1.3 1 .3 2.6', skD, 0.9);
+  // ---- yüz: tek parça + sağ yandan gölge + alında ışık ----
+  const face = P(FACE, sk) + `<g clip-path="url(#fa${id})">${P('M30 10 C33 18 33.4 30 25 41 L40 41 L40 10 Z', skD, 'opacity=".5"')}<ellipse cx="19" cy="19" rx="6" ry="4" fill="${skL}" opacity=".45"/></g>`;
+  // ---- saç: ön ----
+  const gl = d => L(d, HL, 1.3, 'opacity=".5"');
+  if (c.hair === 'bald' && c.hatArt && !c.cut) front = P('M13.6 21 C13 9.6 35 9.6 34.4 21 Z', sk);   // bantla kapanan alnın üstünde kafa görünsün
+  if (c.hair === 'bald') front += P('M13 28 C11 24 11.6 18.6 15.4 16.2 C15.6 20 14.8 23.4 14.6 27 Z', H) + P('M35 28 C37 24 36.4 18.6 32.6 16.2 C32.4 20 33.2 23.4 33.4 27 Z', D) + (c.cut ? '' : `<ellipse cx="20.4" cy="16.8" rx="3.2" ry="1.3" fill="#fff" opacity=".45" transform="rotate(-14 20.4 16.8)"/>`);
+  const temples = 'M12.6 26.4 C11.8 21.6 12 17 13.6 13 H34.4 C36 17 36.2 21.6 35.4 26.4 C34.9 23.4 34.2 21 33 19.6 Q24 15 15 19.6 C13.8 21 13.1 23.4 12.6 26.4 Z';
+  if (c.hair === 'short' && !bob) front = c.cut ? P(temples, H) : P('M12.6 25 C10.6 14 16 9.2 24.6 9.2 C33 9.2 37.6 14 35.4 25 C34.8 22 34 19.8 32.4 18 C27.4 19 21 18.4 17.4 16.2 C15 18.4 13.4 21 12.6 25 Z', H) + gl('M17 12.8 q4.6 -2.4 9.4 -1.4');
+  if (bob) front = P('M12 27 C10.8 14.4 16.6 9.4 24.4 9.4 C32.6 9.4 37.4 14.6 36 27 C34.6 23.4 33.4 20.6 31.4 18.4 C26.6 20.8 18.4 21 15 19 C13.6 21 12.6 23.6 12 27 Z', H) + gl('M16.4 13.4 q4.4 -2.6 9.6 -1.6');
+  if (c.hair === 'curly') front = c.cut ? P(temples, H) + curls([[14.6, 20, 2.3], [33.4, 20, 2.3]]) : curls([[15, 16, 4], [19, 12.4, 4.6], [25, 11, 5], [31, 13, 4.6], [33.6, 17, 3.6]]) + gl('M17 11.4 q1.6 -1.4 3.4 -.8') + gl('M24 8.8 q1.8 -.8 3.6 .4');
+  if (c.hair === 'bun' || c.hair === 'long') front = P('M12.4 27.4 C10.8 15 16.4 10.4 26 10.6 C24.6 15.6 19 20 12.4 27.4 Z', H) + P('M35.6 27.4 C37.2 16.4 33 11 26 10.6 C27.6 16 31.4 20.6 35.6 27.4 Z', mix(H, D, 0.4)) + gl('M15.4 15.4 q2.8 -3 7 -3.2');
+  if (c.hair === 'spiky') front = P('M12.4 24.6 L10.8 14.6 L15.2 15.6 L16 8.6 L20.6 11.6 L24.2 5.8 L27.4 11 L32.4 7.6 L32.8 14.6 L37 13.6 L35.6 24.6 C34.6 21 33 18.8 31 17.8 C26 19.4 20.6 19 17.4 17.4 C15 18.8 13.4 21.4 12.4 24.6 Z', H) + gl('M18.6 13.4 l1.8 1.4 M24.6 10 l1.2 2.4');
+  const side = P('M12.8 27 C12 23.6 12.2 20 13 17 H15.6 C15.4 20.6 15 23.6 14.6 25.6 Z', c.fc || '#3b2a20') + P('M35.2 27 C36 23.6 35.8 20 35 17 H32.4 C32.6 20.6 33 23.6 33.4 25.6 Z', mix(c.fc || '#3b2a20', '#1a0c10', 0.2));   // kep/bere altındaki şakak
+  if (c.hair === 'cap') front = side + `<g transform="translate(0 -2.4)">${P('M10.6 21.6 C9.8 12 16.6 8 25 8 C33.4 8 38.6 12.4 37.6 20.6 Z', H) + P('M25 8 C33.4 8 38.6 12.4 37.6 20.6 L29 20.8 C30.4 15 28.6 10.4 25 8 Z', D, 'opacity=".7"') + P('M8.2 22.4 C12 18.8 34 18 39.4 21.2 C36 24.4 14 25.4 8.2 22.4 Z', D) + gl('M14.4 14.4 q3.4 -3.6 8 -4')}</g>`;
+  if (c.hair === 'beanie') front = side + `<g transform="translate(0 -2.4)">${`<circle cx="24" cy="6.4" r="3.4" fill="#f1e9da"/>` + P('M11 20 C10.6 11 16.6 8 24 8 C31.4 8 37.4 11 37 20 Z', H) + [16, 20, 24, 28, 32].map(x => L(`M${x} 17 V${12.2 + Math.abs(x - 24) * 0.2}`, D, 1, 'opacity=".7"')).join('') + `<rect x="9.8" y="17.4" width="28.4" height="5.2" rx="2.6" fill="${D}"/>`}</g>`;
+  if (sc) front = P('M24 7 C34.6 7 39 14.6 38.4 25 C38 33 40.6 41 43 50 L5 50 C7.4 41 10 33 9.6 25 C9 14.6 13.4 7 24 7 Z M24 14.6 C17 14.6 14 20 14 26.6 C14 34 18.4 39.4 24 39.4 C29.6 39.4 34 34 34 26.6 C34 20 31 14.6 24 14.6 Z', H, 'fill-rule="evenodd"') +
+    P('M24 14.6 C17 14.6 14 20 14 26.6 C13 18 16.6 12.4 24 12.4 C31.4 12.4 35 18 34 26.6 C34 20 31 14.6 24 14.6 Z', D) + P('M33 33 C31 38 27.6 40.6 22 41.4 L30 50 L43 50 C40.6 41 38 33 38.4 25 Z', D, 'opacity=".45"') + L('M15 37.6 Q21 43.4 31 41', HL, 1, 'opacity=".45"') + gl('M14 15.4 q3 -4.6 8 -5.4');
+  if (has('beret')) { const b = c.beretc || '#2b3446'; front += `<g transform="rotate(-9 22 12)">${P('M9 14 C8 7 17 5 24 5.4 C33 6 37 9.4 35.4 14.4 C28 16.6 16 16.6 9 14 Z', b)}${L('M23 5.6 v-2.2', b, 1.6)}${L('M13 9.6 q4 -2.4 8 -2.2', '#fff', 1, 'opacity=".25"')}</g>`; }
+  if (has('hairpin')) front += L('M30.6 2.8 L18 12', '#c9952f', 1.4) + `<circle cx="30.8" cy="2.8" r="1.9" fill="#d8352a"/>`;
+  if (has('clip')) front += `<rect x="28.6" y="15" width="5.6" height="2.3" rx="1.1" fill="#ef7aa8" transform="rotate(28 31.4 16)"/>`;
+  if (has('shades')) front += L('M14.4 14.4 Q24 11 33.6 14.4', '#1d1a1c', 1.2) + `<ellipse cx="18.8" cy="14" rx="3.6" ry="2.3" fill="#1d1a1c"/><ellipse cx="29.2" cy="14" rx="3.6" ry="2.3" fill="#1d1a1c"/>` + L('M17 13.2 l1.6 -.6 M27.4 13.2 l1.6 -.6', '#fff', 0.8, 'opacity=".5"');
+  // ---- sakal, bıyık, gözlük ----
+  const F = c.fc || H, FD = mix(F, '#1a0c10', 0.2), BEARD = 'M13 24.6 C12.8 36 16.6 43 24 43 C31.4 43 35.2 36 35 24.6 C34.2 29.4 31.8 32 28.4 32 C25.6 31.2 22.4 31.2 19.6 32 C16.2 32 13.8 29.4 13 24.6 Z';
+  if (c.face === 'beard') facial = P(BEARD, F) + P('M29 32 C31.8 32 34.2 29.4 35 24.6 C35.2 36 31.4 43 24 43 C28.6 40.6 30 36.6 29 32 Z', FD, 'opacity=".6"');
+  if (c.face === 'stubble') facial = `<g clip-path="url(#fa${id})">${P(BEARD, F, 'opacity=".2"')}</g>`;
+  if (c.face === 'goatee') facial = P('M20.8 38 Q24 36.8 27.2 38 Q26.8 43 24 43.4 Q21.2 43 20.8 38 Z', mix(F, '#5a3a14', 0.35));
+  const mus = c.face === 'mustache' ? P('M24 32.2 C21.6 30.8 16.8 31.6 15 35.6 C18.2 36.6 22 36.4 24 34.8 C26 36.4 29.8 36.6 33 35.6 C31.2 31.6 26.4 30.8 24 32.2 Z', F) : '';
+  if (c.glasses) { const G = '#3b2a26', lens = c.glasses === 'round' ? x => `<circle cx="${x}" cy="26.2" r="4.1" fill="#fff" fill-opacity=".2" stroke="${G}" stroke-width="1.2"/>` : x => `<rect x="${x - 4.3}" y="22.7" width="8.6" height="6.9" rx="2" fill="#fff" fill-opacity=".2" stroke="${G}" stroke-width="1.3"/>`;
+    specs = lens(19) + lens(29) + L('M23.1 25.8 q.9 -.7 1.8 0', G) + L('M14.8 25 L13 24.4 M33.2 25 L35 24.4', G, 1.1); }
+  if (c.earring) extra = `<circle cx="${bob || c.hair === 'long' ? 13.6 : 12.6}" cy="32.4" r="1.5" fill="#f0c04a"/>`;
+  // ---- göz, kaş, burun, ağız ----
+  const eye = (cls, x) => c.eyes === 'arc' ? L(`M${x - 2.1} 27 q2.1 -2.4 4.2 0`, INKC, 1.6, `class="${cls}"`)
+    : `<g class="${cls}"><g class="pupil"><ellipse cx="${x}" cy="26.3" rx="1.65" ry="2" fill="${INKC}"/><circle cx="${x + 0.55}" cy="25.5" r=".6" fill="#fff"/></g>${fem ? L(x < 24 ? `M${x - 1.5} 24.8 q-1 -.2 -1.5 -1` : `M${x + 1.5} 24.8 q1 -.2 1.5 -1`, INKC, 0.9) : ''}</g>`;
+  const by = c.glasses ? 20.8 : 21.8, bc = sc ? '#4a2c1a' : ['cap', 'beanie'].includes(c.hair) ? (c.fc || '#3b2a20') : bob ? mix(H, '#2a1626', 0.45) : D, bw = fem ? 1.3 : 2;
+  const brows = L(`M16.2 ${by + 0.5} q2.8 -1.9 5.4 -.5`, bc, bw, 'class="bl"') + L(`M31.8 ${by + 0.5} q-2.8 -1.9 -5.4 -.5`, bc, bw, 'class="br"');
+  const nose = c.nose === 'round' ? `<ellipse cx="24" cy="30.4" rx="2.7" ry="2.1" fill="${mix(sk, '#c4553c', 0.3)}"/><ellipse cx="23.2" cy="29.7" rx=".9" ry=".5" fill="#fff" opacity=".45"/>`
+    : c.nose === 'hook' ? P('M24 25 C24.4 27.6 27 29.6 26.4 31 C25.8 32.2 22.8 32 22 31 C23.4 30 23.8 27.6 24 25 Z', mix(sk, '#a5452f', 0.34)) : L('M22.8 30.4 q1.3 1 2.5 0', mix(sk, '#a5452f', 0.5), 1.2);
+  const darkBeard = c.face === 'beard' && parseInt(F.slice(1, 3), 16) < 128;
+  const my = c.face === 'mustache' ? 37 : 35, lc = c.lips ? '#c23a45' : darkBeard ? '#e0957f' : '#8a3a2e';
+  const mouths = L(`M21 ${my - 0.3} Q24 ${my + 1.9} 27 ${my - 0.3}`, lc, c.lips ? 1.9 : 1.5, 'class="m-n"') +
+    `<g class="m-h">${P(`M19.8 ${my - 1} Q24 ${my} 28.2 ${my - 1} C28 ${my + 4.4} 20 ${my + 4.4} 19.8 ${my - 1} Z`, '#6d1f22')}${P(`M20.2 ${my - 0.9} Q24 ${my} 27.8 ${my - 0.9} L27.4 ${my + 0.5} Q24 ${my + 1.2} 20.6 ${my + 0.5} Z`, '#fff')}<ellipse cx="24" cy="${my + 2.5}" rx="1.9" ry=".8" fill="#e0656a"/></g>` +
+    L(`M21.2 ${my + 1.3} Q24 ${my - 0.8} 26.8 ${my + 1.3}`, lc, 1.6, 'class="m-a"');
+  const blush = `<g class="${c.blush ? 'cheeks' : 'fx-blush'}"><ellipse cx="16.8" cy="31" rx="2.5" ry="1.6" fill="#ea6a58" opacity=".34"/><ellipse cx="31.2" cy="31" rx="2.5" ry="1.6" fill="#ea6a58" opacity=".34"/></g>`;
+  return `<svg viewBox="0 0 48 48">${defs}<g clip-path="url(#fc${id})"><circle cx="24" cy="24" r="24" fill="url(#bg${id})"/>` +
+    `<g class="head">${c.small ? '<g transform="translate(3.4 6.900) scale(.86)">' : ''}${c.backArt || ''}${under(back)}${sc ? '' : body + wear}${ears}${face}<g clip-path="url(#fa${id})"><ellipse class="fx-mad" cx="24" cy="20" rx="12" ry="8" fill="#e0242b"/></g>` +
+    `${blush}${facial}${under(front)}${sc ? wear : ''}${c.hatArt || ''}${brows}<g class="eyes">${eye('el', 19)}${eye('er', 29)}</g>${specs}${nose}${mouths}${mus}${c.faceArt || ''}${extra}` +
+    `<g class="fx-cool">${P('M13.4 23.4 H34.6 L34 26.4 C33.4 30.4 26.4 30.6 25 25.6 H23 C21.6 30.6 14.6 30.4 14 26.4 Z', '#17181d')}${L('M16.2 25 h2.4 M27.6 25 h2.4', '#fff', 0.9, 'opacity=".5"')}</g>${c.small ? '</g>' : ''}</g></g></svg>`;
 }
 const SEATS = [null, 'right', 'top', 'left'];
 // Masadaki 3 karakteri rastgele seç (Fisher–Yates, Math.random)
 function pickBots() {
-  const ids = CHARS.map((_, i) => i);
+  const old = S && S.bots || [], ids = CHARS.map((_, i) => i).filter(i => !old.includes(i));   // üst üste aynı rakipler gelmesin
   for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
   return ids.slice(0, 3);
 }
@@ -146,7 +151,11 @@ const CULTURE = {
 };
 const GREYS = ['#7b7b7b', '#d7d2c8', '#e4e0d8', '#c9c3b8'];
 const EAST_SKIN = ['#f6d7bb', '#f2cfae', '#eac3a0'], EAST_HAIR = ['#1f1a17', '#2b2320', '#3a2a22'];
-function localChar(i) {
+const seasonNow = () => typeof Season !== 'undefined' && Season.current() || '';
+const localChar = (i, n = i) => seasonNow() ? Costume.dress(baseChar(i), seasonNow(), n) : baseChar(i);   // özel günde güne göre giyinir (costumes.js)
+// kıyafet sırası: maçın rastgele sayısı + masada aynı gruptaki (kadın/erkek) kaçıncı kişi
+const lookOf = (bots, p, look) => { const f = b => Costume.isFem(baseChar(b)); return (look ?? bots.reduce((a, b) => a + b, 0)) + bots.slice(0, p).filter(b => f(b) === f(bots[p])).length; };
+function baseChar(i) {
   const c = { ...CHARS[i] }, L = I18N.lang();
   if (L === 'tr') return c;
   if (NAMES[L]) c.name = NAMES[L][i];
@@ -160,7 +169,7 @@ function localChar(i) {
   }
   return c;
 }
-const who = p => localChar((S.bots && S.bots[p - 1]) ?? p - 1);
+const who = p => { const bots = S.bots || [0, 1, 2]; return localChar(bots[p - 1], lookOf(bots, p - 1, S.match && S.match.look)); };
 // Ruh hali: 'happy' (güler), 'wink' (göz kırpar), 'sad' (üzülür), 'mad' (sinirlenir). ms=0: yeni oyuna kadar kalır.
 const mood = [null, null, null, null], moodTmr = [];
 function setMood(p, m, ms = 1800) {
@@ -188,7 +197,7 @@ function blinkLoop(p) {                                                   // her
   }, 2400 + Math.random() * 3600);
 }
 [1, 2, 3].forEach(blinkLoop);
-function look(p, x, y) { const av = avatarOf(p); if (av) { av.style.setProperty('--gx', `${x.toFixed(2)}px`); av.style.setProperty('--gy', `${y.toFixed(2)}px`); } }
+function look(p, x, y) { const av = avatarOf(p); if (av && !Emotes.busy(p)) { av.style.setProperty('--gx', `${x.toFixed(2)}px`); av.style.setProperty('--gy', `${y.toFixed(2)}px`); } }
 function gaze() {                                                         // herkes sırası gelene bakar; sırası gelen eline bakar
   if (!S || gfx() === 'low') return;
   const q = S.over ? Math.max(0, S.winner) : S.turn;
@@ -219,42 +228,8 @@ setInterval(() => {
   follow[p] = Date.now() + ms; lookAt(p);
   setTimeout(() => { if (follow[p] <= Date.now()) gaze(); }, ms + 50);
 }, 4000);
-// ---- karaktere tıkla: 10 ifadeden biri (aynısı art arda gelmez) ----
-// mood: yüz ifadesi (mevcut ruh hali sistemi) · fx: başın üstünden yükselen semboller · look: bakış yönü
-const EMO = {
-  laugh:     { mood: 'happy', ms: 1700 },
-  wink:      { mood: 'wink', ms: 1400 },
-  love:      { mood: 'happy', ms: 2000, fx: [['♥', '#ff4f6e'], ['♥', '#ff6f8a'], ['♥', '#ff4f6e']] },
-  angry:     { mood: 'mad', ms: 1900, fx: [['', 'steam'], ['', 'steam']] },
-  sleepy:    { mood: 'bored', ms: 2400, fx: [['Z', '#9fd3ff'], ['z', '#9fd3ff'], ['z', '#9fd3ff']] },
-  surprised: { ms: 1500, fx: [['!', '#ff6a3c']] },
-  dizzy:     { mood: 'sad', ms: 1700, fx: [['★', '#ffcf3d'], ['★', '#ffe27a'], ['★', '#ffcf3d']] },
-  cool:      { mood: 'happy', ms: 2200 },
-  think:     { ms: 2000, fx: [['?', '#ffd166']], look: [-1.3, -1.1] },
-  whistle:   { ms: 2000, fx: [['♪', '#7fe0a0'], ['♫', '#7fe0a0']] },
-};
-const EMOTES = Object.keys(EMO), lastEmo = [];
-function emote(p) {
-  const av = avatarOf(p), seat = $(SEATS[p]); if (!av || !seat) return;
-  let k; do { k = EMOTES[Math.floor(Math.random() * EMOTES.length)]; } while (k === lastEmo[p]);
-  lastEmo[p] = k; const e = EMO[k];
-  av.classList.remove(...EMOTES.map(x => 'emo-' + x)); void av.offsetWidth; av.classList.add('emo-' + k);
-  clearTimeout(av._emo); av._emo = setTimeout(() => { av.classList.remove('emo-' + k); gaze(); }, e.ms);
-  if (e.mood) setMood(p, e.mood, e.ms);
-  if (e.look) { follow[p] = 0; look(p, ...e.look); }
-  if (e.fx && gfx() !== 'low') e.fx.forEach(([txt, c], i) => {
-    const f = document.createElement('span');
-    f.className = 'emo-fx' + (c === 'steam' ? ' steam' : ''); f.textContent = txt;
-    if (c !== 'steam') f.style.color = c;
-    f.style.setProperty('--i', i); f.style.setProperty('--dx', `${(i - (e.fx.length - 1) / 2) * 14}px`);
-    seat.appendChild(f); setTimeout(() => f.remove(), 1800 + i * 150);
-  });
-  if (typeof Sound !== 'undefined') Sound.playClick();
-}
-document.addEventListener('click', e => {
-  const av = e.target.closest('.seat .avatar'); if (!av || !S) return;
-  const p = SEATS.indexOf(av.closest('.seat').id); if (p > 0) emote(p);
-});
+// ---- karaktere tıkla: sahneler emotes.js'te; buradan yalnız masa bilgisi verilir ----
+Emotes.init({ seat: p => $(SEATS[p]), seatNo: id => SEATS.indexOf(id), who, gfx, season: seasonNow, ready: () => !!S, rest: gaze });
 setInterval(() => {                                                       // kaçamak bakış
   if (!S || document.hidden || gfx() === 'low') return;                   // kaçamak bakış: Çok iyi'de sık, İyi'de seyrek, Düşük'te yok
   if (Math.random() > (gfx() === 'high' ? 0.3 : 0.15)) return;
@@ -393,130 +368,58 @@ function deal(level, bots, match) {
 // ---- yeni maça geçiş: sağdan kağıt gibi bir sayfa gelir (başlık + rastgele komik bir cümle), arkada el dağıtılır;
 // sonra sağdan çuha renginde ikinci bir sayfa gelip onu örter ve sola kayarak oyun ekranını açar. Bu sırada botlar bekler.
 let turning = false;
+const PT_HOLD = 2600;                                                     // sahnelerin süresi (skin.css .k) buna göre
 let lastLay = '';                                                        // geçişte bir önceki dizilim (tekrar etmesin)
 function pageTurn(kind, info = {}) {
   turning = true;
-  const el = document.createElement('div');
-  const pickOf = a => a[Math.floor(Math.random() * a.length)];
-  const look = pickOf(['easy', 'normal', 'hard']);
-  const LAYS = ['short', 'classic', 'long', 'mirror', 'top', 'side'];
-  let lay; do lay = pickOf(LAYS); while (lay === lastLay); lastLay = lay;   // her geçişte farklı dizilim   // 3 atmosfer × 3 düzen = 9 rastgele görünüm
-  el.className = `page-turn lv-${look} ln-${lay}`;
-  // köşelere dağılmış eğik taşlar (süs) ve altta sırayla zıplayan "karılan" taşlar
-  // düzenler: sade (3 taş), ortalı (6 taş), iki sütunlu ve kenarları çevreleyen taşlar (10)
-  const TILES = {
-    short: [[10, 12, -14, 3, 7], [82, 74, 12, 1, 12], [14, 78, 16, 0, 4]],
-    classic: [[8, 10, -14, 3, 7], [84, 8, 11, 1, 12], [5, 72, 9, 0, 4], [88, 70, -9, 2, 9], [16, 86, 18, 1, 1], [76, 88, -20, 3, 13]],
-    long: [[4, 8, -14, 3, 7], [22, 4, 8, 1, 3], [44, 6, -6, 2, 10], [70, 5, 12, 0, 6], [90, 10, -10, 1, 12], [3, 80, 10, 0, 4], [24, 88, -12, 2, 9], [50, 90, 6, 3, 1], [74, 87, -16, 1, 13], [92, 76, 14, 3, 5]],
-  };
-  const deco = (TILES[lay] || TILES[{ mirror: 'long', top: 'classic', side: 'short' }[lay]]).filter(([x, y]) => !(x < 34 && y < 26))   // sol üst köşe etiketlere ayrıldı
-    .map(([x, y, r, c, n]) => `<span class="pt-tile live m${Math.floor(Math.random() * 4)}" style="left:${x}%;top:${y}%;--r:${r}deg;--fd:${(1.6 + Math.random() * 1.4).toFixed(2)}s;--fdl:${(-Math.random() * 2).toFixed(2)}s;color:var(--c${c})">${n}<i></i></span>`).join('');   // her taş kendi hareketiyle canlı: süzülür, zıplar, döner ya da sallanır
-  const q = Math.floor(Math.random() * 6);                                // cümle (0: çay cümlesi)
-  const shuffle = [3, 0, 1, 2].map((c, i) => `<span class="pt-tile mini" style="--i:${i};color:var(--c${c})">${[5, 9, 2, 11][i]}<i></i></span>`).join('');
-  const TEA = `<svg class="pt-tea" viewBox="-40 -46 80 80" aria-hidden="true"><ellipse cx="0" cy="26" rx="30" ry="7" fill="#c4302b" stroke="#3a1a10" stroke-width="2.4"/>` +
-    `<path d="M-15 -18 H15 C15 -8 7 -5 7 2 C7 9 15 12 15 21 H-15 C-15 12 -7 9 -7 2 C-7 -5 -15 -8 -15 -18 Z" fill="rgba(255,255,255,.35)" stroke="#3a1a10" stroke-width="2.4" stroke-linejoin="round"/>` +
-    `<path d="M-13 -10 H13 C12 -5 6 -3 6 2 C6 8 13 11 13 19 H-13 C-13 11 -6 8 -6 2 C-6 -3 -12 -5 -13 -10 Z" fill="#c9501c"/><ellipse class="pt-swirl" cx="0" cy="-10" rx="12" ry="2.6" fill="none" stroke="#f3a46a" stroke-width="1.6" stroke-dasharray="6 5"/>` +
-    `<g class="pt-spoon"><path d="M0 -10 L4 -40" stroke="#c9ced6" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="4.4" cy="-42" rx="2.6" ry="1.6" fill="#c9ced6"/></g>` +
-    `<path class="pt-steam s1" d="M-6 -22 c-4 -4 2 -8 -2 -12" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linecap="round"/><path class="pt-steam s2" d="M6 -22 c-4 -4 2 -8 -2 -12" fill="none" stroke="#9aa5b1" stroke-width="2" stroke-linecap="round"/>` +
-    `<path class="pt-ting" transform="translate(14 -16)" d="M0 -6 L1.6 -1.6 L6 0 L1.6 1.6 L0 6 L-1.6 1.6 L-6 0 L-1.6 -1.6 Z" fill="#fff6b0" stroke="#e0a520" stroke-width="1"/><path class="pt-puff" d="M-10 -24 c-6 -6 4 -12 -2 -18 M0 -24 c-6 -6 4 -12 -2 -18 M10 -24 c-6 -6 4 -12 -2 -18" fill="none" stroke="#c9d2dc" stroke-width="2.4" stroke-linecap="round"/></svg>`;
-  // tespih: bir el tutar, baş parmak her seferinde bir taneyi iter; taneler elin altından tek tek geçer
-  // tespih: taneler damla biçimli ip üzerinde yürür; her 0,5 sn'de bir tane işaret parmağının üstünden aşar
-  const NB = 16, PULL = 0.5, DUR = NB * PULL, LOOP = 'M-1 -17 C20 -14 22 28 0 34 C-22 28 -20 -14 -1 -17 Z';
-  const kt = [], kp = []; for (let k = 0; k < NB; k++) { kt.push((k / NB).toFixed(4), ((k + 0.35) / NB).toFixed(4)); kp.push((k / NB).toFixed(4), ((k + 1) / NB).toFixed(4)); } kt.push('1'); kp.push('1');
-  let beads = ''; for (let i = 0; i < NB; i++) beads += `<circle r="4.3" fill="url(#ptb)" stroke="#3a1205" stroke-width="1"><animateMotion dur="${DUR}s" begin="${(-i * PULL).toFixed(2)}s" repeatCount="indefinite" path="${LOOP}" calcMode="linear" keyTimes="${kt.join(';')}" keyPoints="${kp.join(';')}"/></circle>`;
-  const HK = 'stroke="#2a1a12" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"';
-  // el sağdan uzanır; tespih işaret parmağının ucundan sarkar, baş parmak üstten taneleri tek tek çeker
-  const sk = 'stroke="#2a1a12" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
-  const TESPIH = `<svg class="pt-tespih" viewBox="-34 -40 96 100" aria-hidden="true"><defs><radialGradient id="ptb" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#f08a6a"/><stop offset=".55" stop-color="#9c2a22"/><stop offset="1" stop-color="#5a130f"/></radialGradient></defs>` +
-    `<path d="${LOOP}" fill="none" stroke="#3a1205" stroke-width="1"/><g class="pt-imame"><path d="M0 34 v4" stroke="#3a1205" stroke-width="1.4"/><rect x="-3.6" y="37" width="7.2" height="10" rx="3" fill="url(#ptb)" stroke="#3a1205" stroke-width="1"/><path d="M-2 47 l-3 9 M0 47 v10 M2 47 l3 9" stroke="#c9952f" stroke-width="1.6" stroke-linecap="round"/></g>` +
-    // kol ve manşet
-    `<path d="M34 -26 L62 -30 L62 2 L34 -2 Z" fill="#3f6fa8" ${sk}/><path d="M30 -26 L37 -27 L37 -1 L30 -2 Z" fill="#f4f1ea" ${sk}/>` +
-    // avuç ve kıvrık parmaklar (aşağıda), uzanan işaret parmağı (tespih ucunda)
-    `<path d="M10 -24 C20 -28 30 -26 31 -14 C32 -4 24 2 14 0 C8 -1 6 -6 8 -12 Z" fill="#f2c39b" ${sk}/>` +
-    [8, 14, 20].map((x, i) => `<rect x="${x}" y="${-6 + i}" width="7" height="10" rx="3.5" fill="#eab48a" ${sk}/>`).join('') +
-    `<rect x="-7" y="-15" width="24" height="8" rx="4" fill="#f2c39b" ${sk}/><path d="M-4 -9.5 h4" stroke="#d99f74" stroke-width="1.2" stroke-linecap="round"/>` +
-    `<g class="pt-beads">${beads}</g><path class="pt-glint" transform="translate(-16 4)" d="M0 -6 L1.6 -1.6 L6 0 L1.6 1.6 L0 6 L-1.6 1.6 L-6 0 L-1.6 -1.6 Z" fill="#fff" opacity="0"/>` +
-    `<g class="pt-thumb"><path d="M14 -22 C8 -28 0 -26 -3 -22 C-5 -19 -2 -16 2 -17 C6 -18 10 -18 14 -15 Z" fill="#f6cfaa" ${sk}/><ellipse cx="-1.2" cy="-21.4" rx="2.4" ry="2" fill="#fde6d2" stroke="#c98d63" stroke-width="1"/></g></svg>`;
-  // gaz lambası (fırtına feneri): menteşeli kubbe kapak kapanır, alev kısılır ve ışık söner; kapak açılınca yeniden parlar
-  const LAMP = `<svg class="pt-lamp" viewBox="-42 -70 84 110" aria-hidden="true"><defs><radialGradient id="ptl"><stop offset="0" stop-color="#ffd86a" stop-opacity=".75"/><stop offset="1" stop-color="#ffb52a" stop-opacity="0"/></radialGradient>` +
-    `<linearGradient id="ptr" x1="0" x2="1"><stop offset="0" stop-color="#8f1f1a"/><stop offset=".45" stop-color="#d9423a"/><stop offset="1" stop-color="#8f1f1a"/></linearGradient></defs>` +
-    `<circle class="pt-glow" cy="-12" r="38" fill="url(#ptl)"/>` +
-    // tel sap
-    `<path d="M-15 -44 C-15 -66 15 -66 15 -44" stroke="#2a1a12" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M-15 -44 C-15 -66 15 -66 15 -44" stroke="#9aa4b0" stroke-width="1.8" fill="none" stroke-linecap="round"/>` +
-    // yan borular
-    `<rect x="-23" y="-42" width="5" height="64" rx="2" fill="url(#ptr)" ${sk}/><rect x="18" y="-42" width="5" height="64" rx="2" fill="url(#ptr)" ${sk}/>` +
-    // cam fanus, içinde alev, tel kafes
-    `<g class="pt-lflame"><path d="M0 8 C-5 3 -4 -6 0 -14 C4 -6 5 3 0 8 Z" fill="#ff9a1f"/><path d="M0 6 C-2.4 3 -2 -1 0 -6 C2 -1 2.4 3 0 6 Z" fill="#fff1a8"/></g>` +
-    `<path d="M-11 -36 C-19 -24 -19 4 -11 14 H11 C19 4 19 -24 11 -36 Z" fill="rgba(255,255,255,.2)" ${sk}/><path d="M-9 -26 C-12 -18 -12 -6 -10 2" stroke="#fff" stroke-width="1.8" fill="none" opacity=".7" stroke-linecap="round"/>` +
-    `<path d="M-16 -22 H16 M-17 -6 H17 M-14 8 H14 M0 -36 V14" stroke="#4a3a2e" stroke-width="1.4" opacity=".8"/>` +
-    // fitil düğmesi ve hazne
-    `<rect x="-13" y="14" width="26" height="7" rx="2" fill="#7a5a2a" ${sk}/><circle cx="16" cy="18" r="3.2" fill="#c9952f" ${sk} stroke-width="1.6"/>` +
-    `<path d="M-26 21 H26 C28 31 23 36 0 36 C-23 36 -28 31 -26 21 Z" fill="url(#ptr)" ${sk}/><path d="M-20 25 H18" stroke="#ff8a7a" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>` +
-    // menteşeli kubbe kapak (sol kenardan açılır)
-    `<g class="pt-lid"><rect x="-19" y="-44" width="38" height="5" rx="2" fill="#8f1f1a" ${sk}/><path d="M-15 -44 C-15 -54 15 -54 15 -44 Z" fill="url(#ptr)" ${sk}/>` +
-    [-7, 0, 7].map(x => `<circle cx="${x}" cy="-47" r="1.3" fill="#2a1a12"/>`).join('') + `<circle cy="-53" r="2.6" fill="#c9952f" ${sk} stroke-width="1.4"/></g></svg>`;
-  // cezve ocakta kaynar: köpük kabarır, ağzından taşıp kenardan süzülür, kabarcıklar patlar, cezve tıkırdar, buhar çıkar
-  const CEZVE = `<svg class="pt-cezve" viewBox="-44 -46 88 84" aria-hidden="true">` +
-    `<rect x="-20" y="22" width="40" height="6" rx="2" fill="#3a3f47" ${sk}/>` +
-    [-8, 0, 8].map((x, i) => `<path class="pt-bflame" style="animation-delay:${i * 0.12}s" d="M${x} 21 C${x - 3} 18 ${x - 2} 15 ${x} 12 C${x + 2} 15 ${x + 3} 18 ${x} 21 Z" fill="#4aa8ff"/>`).join('') +
-    `<g class="pt-cpot">` +
-    `<path d="M-13 -14 H13 L11 -2 C10 6 8 10 0 10 C-8 10 -10 6 -11 -2 Z" fill="#d98a3a" ${sk}/><path d="M-8 -10 V2" stroke="#ffd29a" stroke-width="1.8" stroke-linecap="round"/>` +
-    `<path d="M12 -10 L34 -22" stroke="#2a1a12" stroke-width="5" stroke-linecap="round"/><path d="M12 -10 L34 -22" stroke="#5a3a20" stroke-width="2.6" stroke-linecap="round"/>` +
-    `<path class="pt-spill" d="M-12.5 -15 C-15 -11 -14 -6 -14.5 -1" stroke="#c9905a" stroke-width="3.4" fill="none" stroke-linecap="round" pathLength="1"/>` +
-    `<g class="pt-foam"><path d="M-14 -14 C-15 -19 -10 -22 -6 -21 C-4 -25 4 -25 6 -21 C10 -22 15 -19 14 -14 Z" fill="#d9a774" ${sk}/>` +
-    [[-6, -18, 0], [2, -20, .5], [7, -17, 1]].map(([x, y, d]) => `<circle class="pt-bub" style="animation-delay:${d}s" cx="${x}" cy="${y}" r="1.8" fill="#f3d4a8" stroke="#8a5a32" stroke-width=".8"/>`).join('') + `</g>` +
-    `<rect x="-14" y="-15.5" width="28" height="3" rx="1.5" fill="#b86e26" ${sk} stroke-width="1.6"/></g>` +
-    [-6, 5].map((x, i) => `<path class="pt-csteam" style="animation-delay:${i * 0.8}s" d="M${x} -26 c-3 -3 2 -6 -1 -9 c-3 -3 2 -6 -1 -9" stroke="#c9d2dc" stroke-width="2" fill="none" stroke-linecap="round"/>`).join('') + `</svg>`;
-  // tavla zarları: zıplayıp yuvarlanır
-  const die = (n, cls, alt) => { const P = { 3: [[-5, -5], [0, 0], [5, 5]], 5: [[-5, -5], [5, -5], [0, 0], [-5, 5], [5, 5]], 6: [[-5, -6], [5, -6], [-5, 0], [5, 0], [-5, 6], [5, 6]] }[n];
-    return `<g class="${cls}"><rect x="-11" y="-11" width="22" height="22" rx="5" fill="#fbf3e0" ${sk}/>${P.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="${n === 6 ? '#c4302b' : '#2a1a12'}"/>`).join('')}` +
-      (alt ? `<g class="pt-alt"><rect x="-10" y="-10" width="20" height="20" rx="4.4" fill="#fbf3e0"/>${[[-5, -6], [5, -6], [-5, 0], [5, 0], [-5, 6], [5, 6]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="#c4302b"/>`).join('')}</g>` : '') + `</g>`; };
-  const DICE = `<svg class="pt-dice" viewBox="-44 -40 88 70" aria-hidden="true"><ellipse cx="0" cy="22" rx="32" ry="4" fill="rgba(0,0,0,.18)"/>` +
-    `<g transform="translate(-14 4)">${die(6, 'pt-die a')}</g><g transform="translate(15 6)">${die(5, 'pt-die b', true)}</g><text class="pt-dubs" x="0" y="-26" text-anchor="middle">${I18N.t('pt_dubs')}</text></svg>`;
-  // her kartta mutlaka bir eşya ve animasyonu: çay cümlesinde çay; diğerlerinde tespih, gaz lambası, cezve ya da zarlar
-  const scene = q === 0 ? TEA : [TESPIH, LAMP, CEZVE, DICE][Math.floor(Math.random() * 4)];
+  const el = document.createElement('div'), pickOf = a => a[Math.floor(Math.random() * a.length)];
+  let lay; do lay = pickOf(['top', 'left', 'right', 'wide']); while (lay === lastLay); lastLay = lay;
+  const day = DayScenes.has(seasonNow()) ? seasonNow() : null, q = info.q != null ? info.q : day ? DayScenes.pick(day) : Scenes.pick();   // sahne ve cümlesi birlikte gelir; özel günde günün kendi sahneleri (scenes-days.js)
+  el.className = `page-turn pg-${pickOf(['felt', 'wood', 'paper'])} ln-${lay}`;
+  // köşelerde düzgün dizilmiş birer per: aynı renkten sıralı üçlü ve üç renkten aynı sayı
+  const T = (n, c, i) => `<span class="pt-tile" style="--i:${i};color:var(--c${c})">${n}<i></i></span>`;
+  const n = 1 + Math.floor(Math.random() * 11), c = Math.floor(Math.random() * 4), m = 1 + Math.floor(Math.random() * 13);
+  const deco = `<div class="pt-per a">${[0, 1, 2].map(i => T(n + i, c, i)).join('')}</div>${day ? DayScenes.corner(day) : `<div class="pt-per b">${[0, 1, 2].map(i => T(m, (c + i) % 4, i + 2)).join('')}</div>`}`;
   // karşına oturacak rakipler ve maç bilgisi
-  const foes = (info.bots || []).map((b, i) => { const c = localChar(b); return `<span class="pt-foe"><span class="pt-face">${faceSVG(c, 'pt' + i)}</span><b>${c.name}</b></span>`; }).join('');
+  const foes = (info.bots || []).map((b, i) => { const ch = localChar(b, lookOf(info.bots, i, info.look)); return `<span class="pt-foe"><span class="pt-face">${faceSVG(ch, 'pt' + i)}</span><b>${ch.name}</b></span>`; }).join('');
   const chips = [info.level && levelName(info.level), info.len && I18N.t('len_' + info.len)].filter(Boolean).map(x => `<span class="pt-chip">${x}</span>`).join('');
-  // sol üst köşe: "Yeni maç" kurdelesi ve maç ayarları taş etiketler halinde
-  el.innerHTML = `<div class="pt-page pt-a">${deco}<div class="pt-corner"><span class="pt-kicker">${I18N.t(kind === 'rematch' ? 'pt_rematch' : 'pt_new')}</span>` +
-    `${chips ? `<div class="pt-chips">${chips}</div>` : ''}</div><div class="pt-text"><p>${I18N.t('pt_q' + q)}</p>` +
-    `${foes ? `<div class="pt-foes">${foes}</div>` : ''}<div class="pt-scene">${scene}</div></div></div><div class="pt-page pt-b"></div>`;
+  el.innerHTML = `<div class="pt-page pt-a">${deco}<div class="pt-corner"><span class="pt-kicker">${I18N.t('pt_new')}</span>${chips}</div>` +
+    `<div class="pt-text"><div class="pt-scene">${day ? DayScenes.html(day, q) : Scenes.html(q)}</div><p>${day ? DayScenes.text(day, q) : I18N.t('pt_q' + q)}</p>${foes ? `<div class="pt-foes">${foes}</div>` : ''}</div></div><div class="pt-page pt-b"></div>`;
   document.body.appendChild(el);
   el.getBoundingClientRect(); el.classList.add('in');                       // 1. sayfa sağdan gelir
   const covered = new Promise(r => setTimeout(r, 520));
   const reveal = () => {
-    setTimeout(() => { el.classList.add('fin'); const t = el.querySelector('.pt-tespih'); if (t && t.pauseAnimations) t.pauseAnimations(); }, 1300);   // sahneye özel kapanış
-    setTimeout(() => el.classList.add('b-in'), 2200);                       // okunacak ve sahne izlenecek kadar bekle, 2. sayfa sağdan gelir
-    setTimeout(() => el.classList.add('out'), 2200 + 520);                  // 2. sayfa sola kayıp oyunu açar
-    setTimeout(() => { el.remove(); turning = false; }, 2200 + 520 + 600);
+    setTimeout(() => el.classList.add('b-in'), PT_HOLD);                     // cümle okunup sahnenin kapanışı izlenince 2. sayfa gelir
+    setTimeout(() => el.classList.add('out'), PT_HOLD + 520);                // 2. sayfa sola kayıp oyunu açar
+    setTimeout(() => { el.remove(); turning = false; }, PT_HOLD + 520 + 600);
   };
   return { covered, reveal };
 }
 async function newGame(cancelable = true, preset = null, kind = 'new') {
   const pick = preset || await askLevel(cancelable && !!cur);
-  if (!pick) return false;
+  if (!pick || turning) return false;                                     // geçiş sürerken ikinci tık ikinci maç açmasın
   // geçiş: rehberde, düşük grafikte ve "hareketi azalt"ta yok (ilk yeni oyunda da var)
-  const bots = kind === 'rematch' && S && S.bots ? S.bots : pickBots();    // rövanş: aynı rakipler
+  const bots = pickBots(), look = Math.floor(Math.random() * 60);         // look: özel günlerde kimin ne giyeceği (maç boyunca aynı)
   const tr = !tut && gfx() !== 'low' && !matchMedia('(prefers-reduced-motion: reduce)').matches
-    ? pageTurn(kind, { bots, level: pick.level, len: League.LENS[pick.len] ? pick.len : 'classic' }) : null;
+    ? pageTurn(kind, { bots, look, level: pick.level, len: League.LENS[pick.len] ? pick.len : 'classic' }) : null;
   if (tr) await tr.covered;
   Tutorial.abort();                                                       // rehberin ortasında yeni maç: alıştırma bırakılır
   clearTimeout(timer); cur = null; sel = null;                            // eski oyunun bekleyen bot hamlesi/kaydı araya girmesin
   const len = League.LENS[pick.len] ? pick.len : 'classic', start = League.LENS[len].start;
-  const match = { len, start, scores: [start, start, start, start], hand: 1, dealer: Math.floor(Math.random() * 4), done: false, last: null, lp: null };
+  const match = { len, start, scores: [start, start, start, start], hand: 1, dealer: Math.floor(Math.random() * 4), done: false, last: null, lp: null, look };
   const taken = (await Store.list()).map(sv => sv.name);
   deal(pick.level, bots, match);
   cur = { id: Store.newId(), name: Store.randomName(taken), created: Date.now() };
   Store.setCurrent(cur.id); showTitle(); next();
   if (tr) tr.reveal();
+  dealIn(tr ? PT_HOLD + 880 : 0);                                                  // taşlar sayfa çekilirken ıstakaya iner
   return true;
 }
 // Maç sürüyorsa sıradaki eli dağıt
 function nextHand() {
   if (!S || !S.match || S.match.done || !S.over) return;
   const m = S.match; m.hand++; m.dealer = (m.dealer + 1) % 4; m.last = null;
-  deal(S.level, S.bots, m); showTitle(); next();
+  deal(S.level, S.bots, m); showTitle(); next(); dealIn();
 }
 function openSave(sv) {
   Tutorial.abort();                                                       // rehber açıkken kayıt yüklendiyse alıştırma bırakılır
@@ -525,7 +428,8 @@ function openSave(sv) {
   S.level = S.level || 'normal';                                          // zorluk eklenmeden önceki kayıtlar
   if (!Array.isArray(S.taken) || S.taken.length !== 4) S.taken = [[], [], [], []];   // kim yerden ne aldı (herkesin gördüğü bilgi)
   if (!Array.isArray(S.bots) || S.bots.length !== 3 || !S.bots.every(i => CHARS[i])) S.bots = pickBots();   // karakterler eklenmeden önceki kayıtlar
-  if (!S.match || !League.LENS[S.match.len]) {                            // puanlı maç gelmeden önceki kayıtlar: Klasik maçın ilk eli
+  const okMatch = m => m && League.LENS[m.len] && Array.isArray(m.scores) && m.scores.length === 4 && m.scores.every(Number.isFinite) && Number.isInteger(m.hand) && [0, 1, 2, 3].includes(m.dealer);
+  if (!okMatch(S.match)) {                            // puanlı maç gelmeden önceki kayıtlar: Klasik maçın ilk eli
     const st = League.LENS.classic.start;
     S.match = { len: 'classic', start: st, scores: [st, st, st, st], hand: 1, dealer: S.turn, done: false, last: null, lp: null };
   }
@@ -562,7 +466,7 @@ async function archiveFinished() {
 function next() {
   clearTimeout(timer);
   const fx = animFin && S.center && S.center[0], okeyFin = !!(fx && Okey.isOk(fx, S.okey));
-  if (fx) { resultHold = Date.now() + (gfx() === 'low' ? 300 : okeyFin ? 2100 : 1000); setTimeout(() => S && S.over && render(), resultHold - Date.now() + 30); }
+  if (fx) { resultHold = Date.now() + (gfx() === 'low' ? 300 : okeyFin ? 2700 : 1100); setTimeout(() => S && S.over && render(), resultHold - Date.now() + 30); }
   render(); anim = null; animFin = false; recordEnd(); save();
   if (fx) finishFX(okeyFin);   // önce özet (kayıtta "işlendi" işareti olsun), sonra kayıt
   if (S.over && S.match && S.match.done && !S.match.lp) awardLP();        // maç bitti: sıralama puanını bir kez işle
@@ -615,7 +519,7 @@ function rackGroups(tiles) {
   return g;
 }
 function flash(msg) {
-  $('hint').innerHTML = `<span class="go">${msg}</span>`;
+  const go = document.createElement('span'); go.className = 'go'; go.textContent = msg; $('hint').replaceChildren(go);
   clearTimeout(hintTmr); hintTmr = setTimeout(() => { $('hint').innerHTML = hintHTML; }, 2600);
 }
 function humanFinish(idx) {
@@ -648,6 +552,15 @@ function flip(el, from, { dur = 360, delay = 0, z = 10 } = {}) {
   el.addEventListener('transitionend', done, { once: true });
   setTimeout(done, dur + delay + 80);
 }
+// Bırakılan taş: elden çıktığı yerden, boyundan ve eğiminden tek bir yumuşak hareketle yerine iner (sıçrama ve yassılma yok)
+const SOFT = 'cubic-bezier(.32, .72, .24, 1)';
+function settle(el, from, rot = 0, big = 1.08) {
+  if (!el || !from || calm()) return;
+  const to = el.getBoundingClientRect(), dx = (from.left + from.width / 2 - to.left - to.width / 2) / zoom, dy = (from.top + from.height / 2 - to.top - to.height / 2) / zoom;
+  el.style.zIndex = 20;
+  const a = el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${big}) rotate(${rot}deg)` }, { transform: `translate(${dx * 0.12}px, ${dy * 0.12 - 3}px) scale(${1 + (big - 1) * 0.7}) rotate(${rot * 0.25}deg)`, offset: 0.55 }, { transform: 'none' }], { duration: 420, easing: SOFT });
+  a.onfinish = a.oncancel = () => { el.style.zIndex = ''; };
+}
 const rackEl = id => document.querySelector(`#rack .t[data-id="${id}"]`);
 // Çok taşı birlikte kaydır: önce tüm konumları oku, sonra tüm başlangıç dönüşümlerini yaz, tek reflow, tek karede başlat.
 // (Taş taş okuyup yazmak her taşta düzeni yeniden hesaplatıp takılmaya yol açıyordu.)
@@ -675,7 +588,29 @@ function land(el, delay = 0) {
     el.addEventListener('animationend', () => el.classList.remove('land'), { once: true });
   }, delay);
 }
-function animateTileIn(drawnId, fromRect) { const el = rackEl(drawnId); flip(el, fromRect, { dur: 400 }); land(el, fromRect ? 380 : 0); }
+// El dağıtılırken taşlar ıstakaya soldan sağa, sırayla iner
+const calm = () => gfx() === 'low' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+function dealIn(delay = 0) {
+  if (calm() || tut) return;
+  document.querySelectorAll('#rack .rr').forEach((row, r) => [...row.children].sort((a, b) => a.offsetLeft - b.offsetLeft).forEach((el, i) =>
+    el.animate([{ transform: 'translateY(-46px) rotate(-5deg)', opacity: 0 }, { transform: 'translateY(2px)', opacity: 1, offset: 0.75 }, { transform: 'none', opacity: 1 }],
+      { duration: 380, delay: delay + r * 110 + i * 34, easing: EASE, fill: 'backwards' })));
+}
+// Bot taş çekerken: desteden (kapalı) ya da yerden (açık) alınan taş oyuncuya doğru gider
+function ghostDraw(p, from, html) {
+  const av = avatarOf(p); if (!from || !av || calm()) return;
+  const to = av.getBoundingClientRect(), box = document.createElement('div'); box.innerHTML = html;
+  const g = box.firstElementChild; g.classList.add('ghost');
+  g.style.setProperty('--tw', `${from.width / zoom}px`); g.style.setProperty('--th', `${from.height / zoom}px`);
+  g.style.left = `${from.left / zoom}px`; g.style.top = `${from.top / zoom}px`;
+  document.body.appendChild(g);
+  const dx = (to.left + to.width / 2 - from.left - from.width / 2) / zoom, dy = (to.top + to.height / 2 - from.top - from.height / 2) / zoom;
+  const end = () => g.remove();
+  g.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${dx * 0.6}px, ${dy * 0.6 - 10}px) scale(.8) rotate(6deg)`, opacity: 1, offset: 0.55 }, { transform: `translate(${dx}px, ${dy}px) scale(.4)`, opacity: 0 }],
+    { duration: 420, easing: 'cubic-bezier(.4, 0, .3, 1)' }).onfinish = end;
+  setTimeout(end, 700);
+}
+function animateTileIn(drawnId, fromRect, rot) { const el = rackEl(drawnId); if (rot !== undefined) return settle(el, fromRect, rot); flip(el, fromRect, { dur: 400 }); land(el, fromRect ? 380 : 0); }
 // Istakadaki taşların yerini değiştir (change), sonra hepsini soldan sağa küçük gecikmelerle yeni yerlerine kaydır
 function animateRack(change) {
   const first = new Map();
@@ -698,18 +633,18 @@ function undoArrange() {
   });
   if (typeof Sound !== 'undefined' && Sound.playArrange) Sound.playArrange(S.hands[0].length);   // geri dönüşte de aynı dizilme sesi
 }
-function humanDrawDeck(at, dropped) {
+function humanDrawDeck(at, dropped, rot) {
   if (!Tutorial.allows('draw')) return render();
   const src = $('deck') || $('center');
   const fromRect = src ? src.getBoundingClientRect() : null;
   drawDeck(0, at);
   const drawn = last(S.hands[0]);
   next();
-  if (drawn) animateTileIn(drawn.id, dropped || fromRect);               // dropped: sürüklenip bırakılan taşın son yeri
+  if (drawn) animateTileIn(drawn.id, dropped || fromRect, rot);               // dropped: sürüklenip bırakılan taşın son yeri
   if (typeof Sound !== 'undefined') Sound.playDraw();
   Tutorial.done('draw');
 }
-function humanTakeDiscard(at, dropped) {
+function humanTakeDiscard(at, dropped, rot) {
   if (!Tutorial.allows('take')) return render();
   const src = document.querySelector('#d3 .t.top') || $('d3');
   const fromRect = src ? src.getBoundingClientRect() : null;
@@ -717,11 +652,11 @@ function humanTakeDiscard(at, dropped) {
   setMood(3, 'mad'); say(3, 'mad', 0.4);                                  // taşını kaptın
   const drawn = last(S.hands[0]);
   next();
-  if (drawn) animateTileIn(drawn.id, dropped || fromRect);
+  if (drawn) animateTileIn(drawn.id, dropped || fromRect, rot);
   if (typeof Sound !== 'undefined') Sound.playDraw();
   Tutorial.done('take');
 }
-function humanDiscard(idx, from) {                                         // from: sürüklenip bırakıldığı yer (yoksa ıstakadaki yeri)
+function humanDiscard(idx, from, rot) {                                         // from: sürüklenip bırakıldığı yer (yoksa ıstakadaki yeri)
   if (idx < 0 || !S || S.turn !== 0 || S.phase !== 'discard') return false;
   const tileObj = S.hands[0][idx];
   if (!Tutorial.allows('discard', tileObj && tileObj.id)) { render(); return false; }
@@ -731,7 +666,7 @@ function humanDiscard(idx, from) {                                         // fr
   if (!discard(0, idx)) return false;
   next();
   const dEl = document.querySelector('#d0 .t.top');
-  flip(dEl, fromRect, { dur: 340 }); land(dEl, 320);
+  if (from) settle(dEl, from, rot); else { flip(dEl, fromRect, { dur: 340 }); land(dEl, 320); }
   if (typeof Sound !== 'undefined') Sound.playDiscard();
   Tutorial.done('discard');
   return true;
@@ -744,10 +679,13 @@ function botPlay() {
     const d = last(S.discards[prev(p)]);
     const before = Okey.handValue(h, S.okey);
     let fromFloor = false;
+    const rectOf = q => { const e = document.querySelector(q); return e && e.getBoundingClientRect(); };
+    const deckAt = rectOf('#deck'), floorAt = rectOf(`#d${prev(p)} .t.top`);
     if (d && (!S.deck.length || Okey.botTake(h, d, S.okey, lv))) {
       takeDiscard(p); fromFloor = true;
       if (prev(p) > 0 && Math.random() < 0.5) setMood(prev(p), 'mad', 1500);   // taşını kaptırdı
     } else drawDeck(p);
+    ghostDraw(p, fromFloor ? floorAt : deckAt, fromFloor ? tileHTML(d, '') : '<div class="t back"></div>');
     react(p, Okey.bestValue(h, S.okey) - before, fromFloor);
   }
   const i = Okey.botDiscard(h, S.okey, lv, S.taken && S.taken[(p + 1) % 4]);   // sıradakinin topladığı taşlara yakın taş vermemeye çalışır
@@ -776,8 +714,8 @@ function render() {
   for (const [id, p] of [['right', 1], ['top', 2], ['left', 3]]) {
     const thinking = S.turn === p && !S.over;
     const c = who(p), seat = $(id);
-    if (seat.dataset.ch !== c.name) {                                       // avatarı yalnızca karakter değişince yeniden çiz (göz kırpma animasyonu kesilmesin)
-      seat.dataset.ch = c.name;
+    if (seat.dataset.ch !== c.name + seasonNow()) {                                       // avatarı yalnızca karakter değişince yeniden çiz (göz kırpma animasyonu kesilmesin)
+      seat.dataset.ch = c.name + seasonNow();
       seat.innerHTML = `<div class="avatar a${p}">${faceSVG(c, p)}</div><div class="plate"><b><span class="nm"></span><span class="pts"></span></b><small></small></div><div class="bubble" aria-live="polite"></div>`;
       applyMood(p);
     }
@@ -796,17 +734,16 @@ function render() {
       `<div class="pile"><div class="stack">${S.deck.length ? `${under}<div class="t back${canDraw ? ' glow' : ''}" id="deck"${canDraw ? ' data-k="deck" data-id="0"' : ''}></div><span class="count">${S.deck.length}</span>` : '<div class="dz"></div>'}</div><span class="label">${I18N.t('deck_label')}</span></div>` +
       `<div class="pile ind" title="${I18N.t('ind_tip')}">${tileHTML(S.ind)}<span class="label">${I18N.t('okey_label')}: <b style="color:var(--c${S.okey.c})">${S.okey.n}</b></span></div>` +
       (fin ? `<div class="pile fin${animFin ? ' slam' : ''}${Okey.isOk(fin, S.okey) ? ' okey' : ''}">${animFin ? '<i class="ring r1"></i><i class="ring r2"></i><i class="dust"></i>' : ''}${tileHTML(fin, '', animFin ? 'slam' : '', `--fx:${FIN[S.winner][0]}px;--fy:${FIN[S.winner][1]}px`)}<span class="label">${I18N.t('finish_label')}</span></div>` : '') +
-      (mine ? `<div class="felt-foot"><span class="turn-pill hot">${I18N.t('your_turn')}</span></div>` : '') +
     `</div>`;
   for (let p = 0; p < 4; p++) {
     const d = last(S.discards[p]), can = canDraw && p === 3;
     $('d' + p).innerHTML = d ? tileHTML(d, can ? 'disc' : '', 'top ' + (can ? 'glow ' : '') + (anim === p ? 'fly' : ''), `--fx:${FLY[p][0]}px;--fy:${FLY[p][1]}px`) : '';
   }
-  $('d0').classList.toggle('on', canDisc);
+  $('d0').classList.toggle('on', canDisc); $('center').classList.toggle('call', !!okWin);   // okeyle bitebilirken orta alan taşı çağırır
   let r = '';
   for (let row = 0; row < 2; row++) {
     r += `<div class="rr" data-r="${row}">`;
-    for (const t of me.filter(x => x.r === row)) r += tileHTML(t, 'rack', (t.id === wid || (tut && tut.step === 3 && t.id === tut.junk) ? 'win ' : '') + (okWin && t === okWin ? 'beat ' : '') + (t.id === sel ? 'sel' : ''), `left:calc(var(--cw) * ${+t.x.toFixed(3)})`);
+    for (const t of me.filter(x => x.r === row)) r += (okWin && t === okWin ? `<div class="ok-aura" style="left:calc(var(--cw) * ${+t.x.toFixed(3)})"><b></b><i></i><i></i><i></i><i></i><em>OKEY</em></div>` : '') + tileHTML(t, 'rack', (t.id === wid || (tut && tut.step === 3 && t.id === tut.junk) ? 'win ' : '') + (okWin && t === okWin ? 'beat ' : '') + (t.id === sel ? 'sel' : ''), `left:calc(var(--cw) * ${+t.x.toFixed(3)})`);
     r += '</div>';
   }
   $('rack').innerHTML = r;
@@ -835,36 +772,88 @@ function setHype(on) {
   else if (hypeOn && !hypeOff) hypeOff = setTimeout(() => { hypeOn = false; hypeOff = null; Music.setHype(false); }, 2600);
 }
 
-// ---- bitiş efekti: taş keçeye çarpar (sarsıntı, halka, toz). Okeyle bitince büyük gösteri: ışık patlaması,
-// şok dalgası, kıvılcımlar ve "OKEY!" damgası. Sonuç ekranı bitene kadar bekler (resultHold).
+// ---- bitiş efekti: taş masaya vurulur ve masa bunu hisseder: diğer taşlar, oyuncular ve ıstaka, vuruşun uzaklığına göre
+// sırayla zıplar. Okeyle bitince taş daha yükseğe kalkar, masa kararır, O-K-E-Y taşları tek tek masaya çakılır.
+const HIT = okey => (okey ? 640 : 470);                                    // taşın masaya değdiği an (ms); CSS'teki tile-slam ile aynı
+function hop(cx, cy, at, power) {                                          // vuruşun dalgası
+  const els = [...document.querySelectorAll('#table .dz .t, #table .seat, #center .pile:not(.fin), #rack .t')];
+  for (const el of els) {
+    const r = el.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy) / zoom;
+    const h = power * Math.max(0.25, 1 - d / 620), tilt = (r.left + r.width / 2 < cx ? -1 : 1) * h * 0.22;
+    el.animate([{ translate: '0 0', rotate: '0deg', easing: 'cubic-bezier(.2,.7,.4,1)' }, { translate: `0 ${-h}px`, rotate: `${tilt}deg`, offset: 0.32, easing: 'cubic-bezier(.6,0,.9,.5)' },
+      { translate: '0 0', rotate: '0deg', offset: 0.66, easing: 'cubic-bezier(.2,.7,.4,1)' }, { translate: `0 ${-h * 0.2}px`, rotate: '0deg', offset: 0.82, easing: 'cubic-bezier(.6,0,.9,.5)' }, { translate: '0 0', rotate: '0deg' }],
+      { duration: 420 + h * 6, delay: at + d * 0.32 });
+  }
+}
 function finishFX(okey) {
-  const felt = document.querySelector('#center .felt');
-  if (felt && gfx() !== 'low') { felt.classList.remove('impact'); void felt.offsetWidth; felt.classList.add('impact'); }
-  if (typeof Sound !== 'undefined' && Sound.playSlam) setTimeout(() => Sound.playSlam(okey), gfx() === 'low' ? 0 : 450);
-  if (!okey || gfx() === 'low') return;
-  const tbl = $('table'), fx = document.createElement('div'), pile = document.querySelector('#center .pile.fin'), tile = pile && pile.querySelector('.t');
-  fx.className = 'okey-fx';
-  if (tile) {                                                             // taş henüz havada (transform): yerleşim konumunu kullan
-    const a = tbl.getBoundingClientRect(), b = pile.getBoundingClientRect();
-    // ekran pikseli → masa pikseli: ayrı pencerede masa ölçekli (zoom); bölünmezse efekt büyük pencerede sağ alta kayıp kesiliyordu
-    fx.style.setProperty('--x', ((b.left + b.width / 2 - a.left) / zoom).toFixed(0) + 'px');
-    fx.style.setProperty('--y', ((b.top - a.top) / zoom + tile.offsetTop + tile.offsetHeight / 2).toFixed(0) + 'px');
+  const low = gfx() === 'low', at = low ? 0 : HIT(okey);
+  if (typeof Sound !== 'undefined' && Sound.playSlam) setTimeout(() => Sound.playSlam(okey), Math.max(0, at - 15));
+  if (low || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const tbl = $('table'), pile = document.querySelector('#center .pile.fin'), tile = pile && pile.querySelector('.t');
+  if (!tile) return;
+  // taş henüz havada (transform): yerleşim konumunu kullan. Ekran pikseli → masa pikseli: ayrı pencerede masa ölçekli (zoom)
+  const a = tbl.getBoundingClientRect(), b = pile.getBoundingClientRect();
+  const x = (b.left + b.width / 2 - a.left) / zoom, y = (b.top - a.top) / zoom + tile.offsetTop + tile.offsetHeight / 2;
+  hop(a.left + x * zoom, a.top + y * zoom, at, okey ? 17 : 7);
+  tbl.animate([{ transform: 'none' }, { transform: `translateY(${okey ? 7 : 3}px)`, offset: 0.18 }, { transform: `translateY(${okey ? -2.5 : -1}px)`, offset: 0.5 }, { transform: 'none' }], { duration: okey ? 420 : 300, delay: at, easing: 'ease-out' });
+  endFX(x, y, at, okey);
+}
+// Özel günlerde bitişin parçaları ve hareketi o güne göre değişir. c: ışın ve halkaların iki rengi; move: parçaların uçuşu
+// burst saçılıp düşer · float yukarı süzülür (balon, fener) · drift salınarak iner (kar, yaprak) · fly dört yana uçar (yarasa); fire: havai fişek
+const ENDING = {
+  yilbasi: { c: ['#dcecf2', '#8fc3d6'], move: 'drift' }, ramazan: { c: ['#ffe2a0', '#c9a0e0'], move: 'float' }, seker: { c: ['#ffd9e0', '#f0a0b4'], move: 'burst' },
+  kurban: { c: ['#fff0c0', '#c8d08a'], move: 'burst' }, nisan23: { c: ['#ffe59a', '#8fd0ea'], move: 'float' }, mayis19: { c: ['#ffe0b0', '#8ad0d6'], move: 'burst', fire: 1 },
+  agustos30: { c: ['#ffe29a', '#e0a860'], move: 'burst', fire: 1 }, ekim29: { c: ['#ffdf9a', '#ff9d8c'], move: 'burst', fire: 1 }, hidirellez: { c: ['#ffe8a8', '#f0a8b8'], move: 'drift' },
+  cadilar: { c: ['#ffc070', '#b890d8'], move: 'fly' }, sevgililer: { c: ['#ffdcd4', '#f08a9a'], move: 'drift' }, kasim10: { calm: 1 },
+};
+const dayBits = day => day ? Season.bits(day) : [];
+function endFX(x, y, at, okey) {
+  const day = seasonNow(), E = ENDING[day] || {}, art = dayBits(day), tbl = $('table');
+  if (!okey && (!art.length || E.calm)) return;                            // sıradan günde okeysiz bitiş sade kalır
+  const fx = document.createElement('div'); fx.className = `okey-fx${okey ? '' : ' mini'}${E.calm ? ' calm' : ''}`;
+  fx.style.setProperty('--x', `${x.toFixed(0)}px`); fx.style.setProperty('--y', `${y.toFixed(0)}px`); fx.style.setProperty('--hit', `${at}ms`);
+  if (E.c) { fx.style.setProperty('--e1', E.c[0]); fx.style.setProperty('--e2', E.c[1]); }
+  const fire = okey && E.fire ? `<div class="ofx-fire">${[[16, 30, 0], [84, 26, 1], [30, 70, 2], [72, 68, 3], [50, 18, 4]].map(([l, t, k]) => `<b style="left:${l}%;top:${t}%;--k:${k}">${Array.from({ length: 14 }, (_, q) => `<i style="--r:${(q * 360 / 14).toFixed(1)}deg"></i>`).join('')}</b>`).join('')}</div>` : '';
+  const word = `<div class="ofx-word" aria-label="OKEY">${[...'OKEY'].map((c, k) => `<i style="--k:${k};color:var(--c${[3, 1, 0, 2][k]})">${c}</i>`).join('')}</div>`;
+  const stars = `<div class="ofx-stars">${Array.from({ length: 14 }, (_, i) => `<i style="left:${4 + (i * 29) % 93}%;top:${6 + (i * 47) % 78}%;--s:${10 + (i * 7) % 14}px;--k:${i}"></i>`).join('')}</div>`;
+  fx.innerHTML = !okey ? '<div class="ofx-wave w2"></div><div class="ofx-bits"></div>' : E.calm ? `<div class="ofx-dim"></div>${word}`
+    : `<div class="ofx-dim"></div><div class="ofx-sun"></div><div class="ofx-wave"></div><div class="ofx-wave w2"></div><div class="ofx-wave w3"></div>${fire}<div class="ofx-bits"></div>${stars}${word}`;
+  tbl.insertBefore(fx, null);
+  // masadan fırlayan parçalar: gerçek atış eğrisi (yatay hız sabit, yerçekimi aşağı çeker); özel günde günün süsleri, üçte biri taş
+  const bits = fx.querySelector('.ofx-bits'), n = okey ? 28 : 14;
+  for (let i = 0; bits && i < n; i++) {
+    const e = document.createElement('i'), dayBit = art.length && (!okey || i % 3), coin = !dayBit && !art.length && i % 3 === 0, dir = (i / (n - 1) - 0.5) * 2, mv = dayBit ? E.move : 'burst', rnd = Math.random, spin = (rnd() * 2 - 1) * (mv === 'burst' ? 540 : 60), kf = [];
+    const vx = dir * (210 + rnd() * 90), vy = -(330 + rnd() * 210) * (1 - Math.abs(dir) * 0.35), a = i * 2.399, T = mv === 'burst' ? 1.25 : 2.1, sz = .8 + rnd() * .5;
+    e.className = dayBit ? 'day' : coin ? 'coin' : '';
+    if (dayBit) e.innerHTML = art[i % art.length]; else if (!coin) { e.textContent = 1 + Math.floor(rnd() * 13); e.style.color = `var(--c${i % 4})`; }
+    bits.appendChild(e);
+    for (let q = 0; q <= 12; q++) {
+      const s = q / 12 * T, u = q / 12, o = 1 - Math.pow(1 - u, 3); let X, Y;
+      if (mv === 'float') { X = dir * 330 * o + Math.sin(u * 7 + i) * 12; Y = 60 * o - (170 + (i * 53) % 190) * u * u * 1.5; }
+      else if (mv === 'drift') { X = dir * 340 * o + Math.sin(u * 6 + i) * 20; Y = -(70 + (i * 41) % 110) * Math.sin(Math.min(1, u * 2.2) * Math.PI / 2) + 230 * Math.max(0, u - .3) * Math.max(0, u - .3) * 1.6; }
+      else if (mv === 'fly') { X = Math.cos(a) * 400 * u; Y = Math.sin(a) * 230 * u - Math.sin(u * 14 + i) * 12; }
+      else { X = vx * s; Y = vy * s + 460 * s * s; }
+      kf.push({ transform: `translate(${X.toFixed(1)}px, ${Y.toFixed(1)}px) rotate(${(spin * s).toFixed(0)}deg) scale(${(dayBit ? sz * Math.min(1, .3 + u * 5) : 1).toFixed(2)})`, opacity: u < .7 ? 1 : (1 - u) / .3 });
+    }
+    e.animate(kf, { duration: T * 1000, delay: at + rnd() * (mv === 'burst' ? 60 : 160) }); e.style.opacity = 0;   // vuruştan önce ve sonra görünmez
   }
-  let sparks = ''; for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2 + Math.random() * 0.2, v = 90 + Math.random() * 150; sparks += `<i style="--dx:${(Math.cos(a) * v).toFixed(0)}px;--dy:${(Math.sin(a) * v).toFixed(0)}px;--s:${(0.5 + Math.random()).toFixed(2)};--d:${(Math.random() * 0.15).toFixed(2)}s"></i>`; }
-  // uçuşan okey taşları ve altınlar
-  let flying = ''; for (let i = 0; i < 34; i++) {
-    const a = Math.random() * Math.PI * 2, v = 160 + Math.random() * 260, coin = i % 3 === 0;
-    flying += `<i class="${coin ? 'coin' : ''}" style="--dx:${(Math.cos(a) * v).toFixed(0)}px;--dy:${(Math.sin(a) * v - 120).toFixed(0)}px;--rot:${(Math.random() * 900 - 450).toFixed(0)}deg;--d:${(Math.random() * 0.2).toFixed(2)}s;color:var(--c${i % 4})">${coin ? '' : 1 + Math.floor(Math.random() * 13)}</i>`;
+  if (okey && typeof Sound !== 'undefined') {
+    if (Sound.playClick) [0, 1, 2, 3].forEach(k => setTimeout(() => Sound.playClick(), at + 330 + k * 110));   // harf taşları tek tek
+    if (!E.calm && Sound.playOkey) setTimeout(() => Sound.playOkey(), at + 60);
+    if (!E.calm && Sound.playLeagueUp) setTimeout(() => Sound.playLeagueUp(), at + 760);
   }
-  fx.innerHTML = `<div class="ofx-flash"></div><div class="ofx-flash2"></div><div class="ofx-rays"></div><div class="ofx-wave w1"></div><div class="ofx-wave w2"></div><div class="ofx-wave w3"></div>` +
-    `<div class="ofx-sparks">${sparks}</div><div class="ofx-tiles">${flying}</div><div class="ofx-stamp">OKEY!</div>`;
-  tbl.appendChild(fx);
-  tbl.classList.remove('shake', 'okey-punch'); void tbl.offsetWidth; tbl.classList.add('shake', 'okey-punch');
-  if (typeof Sound !== 'undefined') {
-    if (Sound.playOkey) setTimeout(() => Sound.playOkey(), 500);
-    if (Sound.playLeagueUp) setTimeout(() => Sound.playLeagueUp(), 700);   // ardından parlak arpej + akor + parıltı
-  }
-  setTimeout(() => { fx.remove(); tbl.classList.remove('shake', 'okey-punch'); }, 2600);
+  setTimeout(() => fx.remove(), 2900);
+}
+// test modu: günün bitiş efektini masada oynatır (oyuna dokunmaz)
+function previewEnd(okey) { const t = $('table'); if (S && !turning && !document.querySelector('.okey-fx')) endFX(t.offsetWidth / 2, t.offsetHeight * .47, 120, okey); }
+// sonuç kartının tepesinde günün süsü ve dileği; maçı kazandıysa kartın arkasından günün parçaları süzülür
+function dayResult(card, won, first) {
+  const box = $('result'), day = seasonNow(), art = dayBits(day), E = ENDING[day] || {}; box.querySelectorAll('.res-fall').forEach(e => { if (first || e.dataset.day !== day) e.remove(); });   // LP yazılınca kart yeniden çizilir: süzülenler sürsün
+  if (!day) return;
+  card.insertAdjacentHTML('afterbegin', `<div class="res-day">${E.calm ? '' : `<i>${art[1 % art.length]}</i>`}<i class="mid">${Season.mark(day)}</i>${E.calm ? '' : `<i>${art[1 % art.length]}</i>`}<span>${Season.hello(day)}</span></div>`);
+  if (!won || !first || E.calm || gfx() === 'low') return;
+  const f = document.createElement('div'); f.className = 'res-fall' + (E.move === 'float' ? ' up' : ''); f.setAttribute('aria-hidden', 'true'); f.dataset.day = day;
+  f.innerHTML = Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37) % 98}%;--d:${(i * .17).toFixed(2)}s;--t:${(3 + (i * 7) % 5 * .35).toFixed(2)}s;--z:${(.7 + (i * 3) % 5 * .13).toFixed(2)};--r:${(i % 2 ? 1 : -1) * (20 + i * 5)}deg">${art[i % art.length]}</i>`).join(''); box.insertBefore(f, card);
 }
 
 // ---- el ve maç sonu ekranı ----
@@ -881,14 +870,15 @@ function standings(final) {
       `<span class="st-d">${lost ? '−' + lost : ''}</span></div>`;
   }).join('')}</div>`;
 }
+document.addEventListener('seasonchange', () => { if (S) render(); });
 function renderResult() {
   const m = S.match, l = m && m.last;
-  const key = [cur && cur.id, m && m.hand, m && m.done, !!(m && m.lp), I18N.lang()].join('|');
+  const key = [cur && cur.id, m && m.hand, m && m.done, !!(m && m.lp), I18N.lang(), seasonNow()].join('|');
   if (key === shownResult) return;
   const first = !shownResult.startsWith([cur && cur.id, m && m.hand, m && m.done].join('|'));   // bu el için ilk çizim mi (animasyonlar yalnızca bir kez)
   shownResult = key;
   const card = $('result').querySelector('.card');
-  if (!m) { card.innerHTML = ''; return; }
+  if (!m) { card.innerHTML = ''; $('result').querySelectorAll('.res-fall').forEach(e => e.remove()); return; }
   const who0 = l && l.winner > 0 ? who(l.winner).name : '';
   const title = !l || l.winner < 0 ? I18N.t('hand_draw') : l.winner === 0 ? I18N.t('hand_you') : I18N.t('hand_bot', { name: who0 });
   const sub = I18N.t(finKey(l)) + (l && l.pts ? ' · ' + I18N.t('others_lose', { n: l.pts }) : '');
@@ -904,10 +894,11 @@ function renderResult() {
       `<div class="res-head"><span class="res-place">${I18N.t('place_n', { n: place })}</span><div><div id="res-title">${place === 1 ? I18N.t('match_win') : I18N.t('match_place', { n: place })}</div><div id="res-sub">${title} · ${sub}</div></div></div>` +
       standings(true) +
       `<div class="lp-box"><span class="lp-em"></span><div class="lp-main"><div class="lp-row"><b class="lp-delta"></b><span class="lp-rank"></span></div><div class="lp-bar"><i></i></div><small class="lp-goal"></small></div></div>` +
-      `<div class="res-btns"><button class="btn" data-res="rematch">${I18N.t('rematch')}</button><button class="btn primary" data-res="new">${I18N.t('new_match')}</button></div>`;
+      `<div class="res-btns"><button class="btn primary" data-res="new">${I18N.t('new_match')}</button></div>`;
     if (m.lp) { showLP(m.lp, freshLP === m.lp); freshLP = null; }
   }
   if (first && l && l.pts && gfx() !== 'low') card.querySelectorAll('.st-d').forEach((d, i) => { if (d.textContent) d.style.animationDelay = `${0.25 + i * 0.06}s`; });
+  dayResult(card, m.done ? League.placeOf(m.scores, 0) === 1 : l && l.winner === 0, first);
   card.classList.toggle('anim', first);
 }
 // Sıralama puanı kutusu: LP sayacı ve ilerleme çubuğu dolar; rütbe atladıysa kutlama açılır
@@ -952,24 +943,41 @@ function showLP(r, animate) {
 async function awardLP() {
   const m = S.match, mine = S; if (!m || !m.done || m.lp || awarding === m) return;
   awarding = m;                                                           // aynı maç iki kez işlenmesin (kayda yazılmaz)
-  const lg = await League.load();
-  if (S !== mine || m.lp) { awarding = null; return; }
-  const place = League.placeOf(m.scores, 0), R0 = League.rankOf(lg.lp), delta = League.lpFor(S.level, m.len, place, R0);
-  const before = lg.lp, after = League.addLP(before, delta);
-  lg.lp = after; lg.matches++; if (place === 1) lg.firsts++; lg.peak = Math.max(lg.peak || 0, League.rankOf(after));
-  await League.save(lg); LG = lg;
-  m.lp = { place, delta: after - before, raw: delta, before, after }; awarding = null; freshLP = m.lp;
-  Store.addMatch({ t: Date.now(), lv: S.level, len: m.len, place, lp: after - before, after, hands: m.hand, scores: m.scores.slice() });
-  render();
+  try {
+    const lg = await League.load();
+    if (S !== mine || m.lp) return;
+    const place = League.placeOf(m.scores, 0), R0 = League.rankOf(lg.lp), delta = League.lpFor(S.level, m.len, place, R0);
+    const before = lg.lp, after = League.addLP(before, delta);
+    lg.lp = after; lg.matches++; if (place === 1) lg.firsts++; lg.peak = Math.max(lg.peak || 0, League.rankOf(after));
+    m.lp = { place, delta: after - before, raw: delta, before, after };     // yazmadan önce işaretle: beklerken ikinci kez girilmesin
+    try { await League.save(lg); } catch (e) { m.lp = null; throw e; }
+    LG = lg;
+    Store.addMatch({ t: Date.now(), lv: mine.level, len: m.len, place, lp: after - before, after, hands: m.hand, scores: m.scores.slice() });
+    if (S === mine) { freshLP = m.lp; render(); }
+  } finally { if (awarding === m) awarding = null; }                        // depolama hatasında takılı kalmasın
 }
-// Üst çubuktaki rütbe rozeti: simge + bu rütbedeki ilerleme
+// Üst çubuktaki rütbe: simge + ad, altında LP ve sonraki eşik
 let rankShown = -1;
 function renderRank() {
   const b = $('rank-btn'); if (!b) return;
   const k = League.rankOf(LG.lp);
-  if (rankShown !== k) { rankShown = k; b.querySelector('.rb-em').innerHTML = League.emblem(k); }
-  b.querySelector('.rb-bar i').style.width = (League.progress(LG.lp) * 100).toFixed(1) + '%';
+  if (rankShown !== k) { rankShown = k; b.querySelector('.rb-em').innerHTML = League.rankIcon(k); }
+  const next = League.RANKS[k + 1];
+  b.querySelector('.rb-name').textContent = League.rankName(k);
+  b.querySelector('.rb-lp').textContent = next == null ? `${LG.lp} LP` : `${LG.lp} / ${next} LP`;
   b.title = `${League.rankName(k)} · ${LG.lp} LP`;
+}
+
+// Üst çubukta üstüne gelinen öğenin vurgu zemini
+{
+  const bar = $('top-bar'), hl = bar.querySelector('.nav-hl');
+  const off = () => hl.classList.remove('on');
+  bar.addEventListener('pointerover', e => {
+    const n = e.target.closest('.nv, .btn.icon');
+    if (!n || n.id === 'pts-chip') return off();
+    hl.style.width = `${n.offsetWidth}px`; hl.style.transform = `translateX(${n.offsetLeft}px)`; hl.classList.add('on');
+  });
+  bar.addEventListener('pointerleave', off);
 }
 
 // ---- sürükle-bırak: sol tıkla tutulan taş imleçle birlikte gider, ıstakadaki taşlar canlı olarak yer açar ----
@@ -979,8 +987,10 @@ function rackTarget(e, grabX) {                                           // iml
   if (e.clientX < rk.left - pad || e.clientX > rk.right + pad || e.clientY < rk.top - pad * 2 || e.clientY > rk.bottom + pad) return null;
   const rows = [...document.querySelectorAll('#rack .rr')].map(el => el.getBoundingClientRect());
   const r = Math.abs(e.clientY - (rows[0].top + rows[0].bottom) / 2) <= Math.abs(e.clientY - (rows[1].top + rows[1].bottom) / 2) ? 0 : 1;
-  const unit = rows[r].width / COLS;
-  return { r, x: Math.round(((e.clientX - grabX - rows[r].left) / unit) * 20) / 20 };
+  // taşın ortasından ölçülür: eğik ıstakada sıranın üstü altından biraz dar (kutu alt kenarı verir, taşın ortası %0,8 içeride)
+  const box = rows[r], unit = box.width * (document.documentElement.dataset.rack === 'flat' ? 1 : 0.992) / COLS;
+  const mid = e.clientX - grabX + parseFloat(getComputedStyle($('rack')).getPropertyValue('--tw')) * zoom / 2;
+  return { r, x: Math.round(((mid - (box.left + box.right) / 2) / unit + COLS / 2 - 0.5) * 20) / 20 };
 }
 const NEW = { id: -1 };                                                   // desteden / yerden gelen, henüz elde olmayan taş
 const atX = x => `calc(var(--cw) * ${+x.toFixed(3)})`;
@@ -1007,8 +1017,9 @@ document.addEventListener('pointermove', e => {
     drag.live = true;
     const f = drag.el.cloneNode(true);
     f.removeAttribute('id'); f.classList.remove('sel', 'glow', 'land', 'fly'); f.classList.add('floating');   // kopya eski animasyonları taşımasın
-    f.style.setProperty('--tw', '34px'); f.style.setProperty('--th', '47px'); f.style.setProperty('--r', '5px');
-    if (drag.k !== 'rack') { const k = 34 * zoom / drag.w; drag.gx *= k; drag.gy *= k; }   // masadaki taş ıstaka boyuna küçülür
+    const rk = getComputedStyle($('rack')), rw = rk.getPropertyValue('--tw').trim();   // sürüklenen kopya hep ıstaka taşı boyunda
+    f.style.setProperty('--tw', rw); f.style.setProperty('--th', rk.getPropertyValue('--th').trim()); f.style.setProperty('--r', '5px');
+    { const k = parseFloat(rw) * zoom / drag.w; drag.gx *= k; drag.gy *= k; }   // masadaki ya da arka sıradaki taş tam ıstaka boyuna gelir
     document.body.appendChild(f); drag.float = f;
     drag.el.classList.add('lifted');                                      // asıl taş yerinde görünmesin
     document.documentElement.classList.add('dragging');
@@ -1036,19 +1047,26 @@ function endDrag(e, cancel) {
   const me = S.hands[0], mine = S.turn === 0;
   const valid = !cancel && !S.over && (d.toDisc || d.toFin || (d.at && (d.k === 'rack' || (mine && S.phase === 'draw'))));
   if (!valid) return flyBack(d);
-  if (d.toFin) { if (!humanFinish(me.findIndex(x => x.id === d.id))) flyBack(d); else d.float.remove(); return; }   // dizilmemişse taş geri döner
+  if (d.toFin) { if (!humanFinish(me.findIndex(x => x.id === d.id))) flyBack(d); else {   // dizilmemişse taş geri döner
+    const fr = d.float.getBoundingClientRect(), el = document.querySelector('#center .t.slam'); d.float.remove();
+    if (el) {                                                             // vuruş, taşın bırakıldığı yerden başlar: kaybolup yeniden belirmez
+      el.style.animation = 'none'; const to = el.getBoundingClientRect();
+      for (const [k, v] of [['--fx', `${(fr.left + fr.width / 2 - to.left - to.width / 2) / zoom}px`], ['--fy', `${(fr.top + fr.height / 2 - to.top - to.height / 2) / zoom}px`], ['--fo', 1], ['--fr', `${d.rot || 0}deg`]]) el.style.setProperty(k, v);
+      el.style.animation = '';
+    }
+  } return; }
   const fr = d.float.getBoundingClientRect();                             // taş buradan yerine süzülecek
   d.float.remove(); d.el.classList.remove('lifted');
-  if (d.toDisc) { humanDiscard(me.findIndex(x => x.id === d.id), fr); return; }
+  if (d.toDisc) { humanDiscard(me.findIndex(x => x.id === d.id), fr, d.rot || 0); return; }
   if (d.k === 'rack') {
     const t = me.find(x => x.id === d.id); if (!t) return render();
     const before = new Map([...document.querySelectorAll('#rack .t[data-id]')].map(el => [+el.dataset.id, el.getBoundingClientRect()]));
     sel = null; setUndo(null); handMade = true; place(t, d.at.r, d.at.x); refresh(); Tutorial.done('move');
-    flip(rackEl(t.id), fr, { dur: 260 }); land(rackEl(t.id), 240);
-    flipMany(me.filter(o => o !== t).map(o => ({ el: rackEl(o.id), from: before.get(o.id) })), 240);   // itilen komşular da kaysın
+    settle(rackEl(t.id), fr, d.rot || 0);
+    flipMany(me.filter(o => o !== t).map(o => ({ el: rackEl(o.id), from: before.get(o.id) })), 380);   // itilen komşular da kaysın
     if (typeof Sound !== 'undefined') Sound.playClick();
-  } else if (mine && S.phase === 'draw' && d.k === 'deck') humanDrawDeck(d.at, fr);
-  else if (mine && S.phase === 'draw' && d.k === 'disc') humanTakeDiscard(d.at, fr);
+  } else if (mine && S.phase === 'draw' && d.k === 'deck') humanDrawDeck(d.at, fr, d.rot || 0);
+  else if (mine && S.phase === 'draw' && d.k === 'disc') humanTakeDiscard(d.at, fr, d.rot || 0);
   else render();
 }
 // Geçersiz yere bırakılan taş yumuşakça eski yerine döner
@@ -1121,6 +1139,7 @@ $('title').onclick = () => {
 };
 $('title-input').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); else if (e.key === 'Escape') { e.target.value = cur.name; e.target.blur(); } };
 $('title-input').onblur = e => {
+  if (!cur) return;
   const v = e.target.value.trim(); if (v && v !== cur.name) { cur.name = v; save(); } showTitle();
   isDevName(v).then(d => { document.documentElement.dataset.dev = d ? '1' : ''; if (d && !tut) devSeed(); });   // test modu: örnek veri + menüde rütbe animasyonu deneme kutusu
 };
@@ -1178,7 +1197,6 @@ async function devSeed() {
 $('result').addEventListener('click', e => {                               // el / maç sonu düğmeleri
   const b = e.target.closest('[data-res]'); if (!b) return;
   if (b.dataset.res === 'next') nextHand();
-  else if (b.dataset.res === 'rematch') newGame(true, { level: S.level, len: S.match.len }, 'rematch');
   else newGame();
 });
 if ($('rank-btn')) $('rank-btn').onclick = () => League.ladder();
@@ -1222,7 +1240,14 @@ if ($('undo-arr')) $('undo-arr').onclick = undoArrange;
 document.addEventListener('keydown', e => {                              // Ctrl/Cmd+Z: son dizmeyi geri al
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && document.activeElement !== $('title-input')) { e.preventDefault(); undoArrange(); }
 });
-window.Game = { newGame, openSave, stop, current: () => cur, state: () => S, levelName };
+// test modu: seçilen geçiş kartını oyunu bozmadan oynatır (altta masa aynen durur)
+function previewCard(q) {
+  if (turning || !S) return;
+  const tr = pageTurn('new', { bots: S.bots, look: S.match && S.match.look, level: S.level, len: S.match ? S.match.len : 'classic', q });
+  tr.covered.then(tr.reveal);
+}
+window.Game = { previewEnd, previewCard, newGame, openSave, stop, current: () => cur, state: () => S, levelName,
+  faces: st => (st.bots || []).map((b, i) => faceSVG(localChar(b, lookOf(st.bots, i, st.match && st.match.look)), `sv${Math.random().toString(36).slice(2, 7)}${i}`)) };
 document.addEventListener('langchange', () => { if (S && cur) { shownResult = ''; render(); showTitle(); } rankShown = -1; renderRank(); updateSoundIcons(); if ($('music-pop') && !$('music-pop').hidden) renderMusic(); });                 // ayarlar paneli (settings.js) için
 function updateSoundIcons() {
   if (typeof Sound === 'undefined') return;
@@ -1236,6 +1261,7 @@ function updateSoundIcons() {
     off.hidden = !muted;
     off.style.display = muted ? 'block' : 'none';
   }
+  $('music-btn').classList.toggle('muted', muted);                         // ses kapalıyken nota çizili
   if ($('sound-btn')) $('sound-btn').title = I18N.t(muted ? 'sound_on' : 'sound_off');
 }
 // ---- müzik paneli: 7 parça + sürpriz, tek tıkla çalar; müzik ve efekt sesi ayrı ayarlanır ----
@@ -1260,10 +1286,11 @@ function renderMusic() {
   ['vol-music', 'vol-sfx'].forEach(id => $(id).style.setProperty('--p', `${$(id).value}%`));   // dolu kısım
   $('music-muted').hidden = !Sound.isMuted();
 }
+function unmute() { if (Sound.isMuted()) { Sound.toggleMute(); updateSoundIcons(); renderMusic(); } }   // ses düzeyini açan duymak ister
 function musicPop(show) {
   const pop = $('music-pop'); if (!pop) return;
   if (show == null) show = pop.hidden;
-  pop.hidden = !show; $('music-btn').classList.toggle('on', show);
+  pop.hidden = !show; $('music-btn').classList.toggle('on', show); $('music-btn').setAttribute('aria-expanded', show);
   if (show) {                                                             // panelin oku her zaman müzik düğmesini göstersin
     const r = $('music-btn').getBoundingClientRect(), B = document.body.getBoundingClientRect();
     const cx = (r.left + r.width / 2 - B.left) / zoom;
@@ -1279,9 +1306,9 @@ if ($('trk-list')) $('trk-list').addEventListener('click', e => {
   if (i === 7) Sound.surprise(); else Sound.setTrack(i);
   renderMusic();
 });
-if ($('vol-music')) $('vol-music').oninput = e => { Sound.setMusicVolume(e.target.value / 100); e.target.style.setProperty('--p', `${e.target.value}%`); };
+if ($('vol-music')) $('vol-music').oninput = e => { Sound.setMusicVolume(e.target.value / 100); if (+e.target.value) unmute(); e.target.style.setProperty('--p', `${e.target.value}%`); };
 if ($('vol-sfx')) {
-  $('vol-sfx').oninput = e => { Sound.setSfxVolume(e.target.value / 100); e.target.style.setProperty('--p', `${e.target.value}%`); };
+  $('vol-sfx').oninput = e => { Sound.setSfxVolume(e.target.value / 100); if (+e.target.value) unmute(); e.target.style.setProperty('--p', `${e.target.value}%`); };
   $('vol-sfx').onchange = () => Sound.playClick();                          // bırakınca yeni düzeyi duyur
 }
 document.addEventListener('click', e => {                                // panel yalnızca dışına ya da müzik düğmesine basınca kapanır
@@ -1393,7 +1420,7 @@ const Tutorial = (() => {
     $('tut-title').textContent = I18N.t(`tut_${tut.step + 1}_t`);
     $('tut-body').textContent = I18N.t(`tut_${tut.step + 1}_b`);
     $('tut-next').hidden = !st.btn; $('tut-next-l').textContent = st.btn ? I18N.t(st.btn) : '';
-    $('tut-try').hidden = !!st.btn || !!st.watch; $('tut-try').textContent = I18N.t('tut_try');
+    $('tut-try').hidden = true; $('tut-try').textContent = I18N.t('tut_try');
     $('tut-skip').hidden = tut.step === STEPS.length - 1;
     $('tut-dots').innerHTML = STEPS.map((_, k) => `<i class="${k === tut.step ? 'on' : k < tut.step ? 'done' : ''}"></i>`).join('');
     const W = document.body.clientWidth, H = document.body.clientHeight, cw = card.offsetWidth, ch = card.offsetHeight;
@@ -1406,28 +1433,128 @@ const Tutorial = (() => {
     hole.classList.remove('none');
     const pad = 6, x = (r.left - B.left) / zoom - pad, y = (r.top - B.top) / zoom - pad, w = r.width / zoom + pad * 2, h = r.height / zoom + pad * 2;
     Object.assign(hole.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
-    const below = y + h + 14 + ch <= H - 8, above = y - ch - 14 >= 8;
-    const top = below ? y + h + 14 : above ? y - ch - 14 : 8;
+    const gap = st.wait && !st.watch ? 66 : 14;                             // hamle adımları: kart ile alan arasında elin balonuna yer kalır
+    const below = y + h + gap + ch <= H - 8, above = y - ch - gap >= 8;
+    const top = below ? y + h + gap : above ? y - ch - gap : 8;
     const left = Math.min(Math.max(8, x + w / 2 - cw / 2), W - cw - 8);
     card.style.left = `${left}px`; card.style.top = `${top}px`;
-    card.dataset.side = below ? 'top' : above ? 'bottom' : '';
+    card.dataset.side = gap > 14 ? '' : below ? 'top' : above ? 'bottom' : '';
     card.style.setProperty('--ax', `${Math.min(Math.max(18, x + w / 2 - left), cw - 18)}px`);
   }
-  function go(k) { tut.step = k; tut.hold = !STEPS[k].watch; render(); requestAnimationFrame(place); }
+  function go(k) {
+    const was = tut.step; tut.step = k; tut.hold = !STEPS[k].watch; render(); handOff(); requestAnimationFrame(place);
+    if (STEPS[was].wait && !STEPS[was].watch && lastTo && !STEPS[k].block) { praise(lastTo); handSoon(1150); } else handSoon(650);
+  }
+  // ---- öğreten el: her adımda yapılacak hamleyi masanın üstünde kendisi yapar. Oyuncu eline alınca çekilir, durunca döner ----
+  const hand = $('tut-hand'), sleep = () => gfx() === 'low' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let handTmr = 0, handAnims = [], ghost = null, watchTmr = 0;
+  const rectOf = e => { const r = e.getBoundingClientRect(), B = document.body.getBoundingClientRect(); return { x: (r.left - B.left) / zoom, y: (r.top - B.top) / zoom, w: r.width / zoom, h: r.height / zoom }; };
+  const mid = e => { const r = rectOf(e); return { x: r.x + r.w / 2, y: r.y + r.h / 2 }; };
+  function handOff() { clearTimeout(handTmr); clearInterval(watchTmr); handAnims.forEach(a => a.cancel()); handAnims = []; if (ghost) ghost.remove(); ghost = null; hand.hidden = true; hand.className = ''; trail.classList.remove('on', 'held'); }
+  function handSoon(ms) { clearTimeout(handTmr); handTmr = setTimeout(() => { if (tut) handOn(); }, ms); }
+  // ıstakada boş bir yer: üst sıranın sonu (el ekrana sığar), doluysa alt sıranın sonu
+  function freeSpot() {
+    for (const row of document.querySelectorAll('#rack .rr')) {
+      const r = rectOf(row), ts = [...row.querySelectorAll('.t')].map(rectOf), end = ts.length ? Math.max(...ts.map(t => t.x + t.w)) : r.x + r.w * .3, tw = ts.length ? ts[0].w : 40;
+      if (r.x + r.w - end > tw * 1.6) return { x: end + tw * .95, y: r.y + r.h / 2 };
+    }
+    return mid($('rack'));
+  }
+  // adımın hareketi: { from, to, el } sürükle · { at, tap } bas · { wave } el salla
+  function moveOf() {
+    const q = s => document.querySelector(s), st = tut.step;
+    if (st === 1) { const ts = [...document.querySelectorAll('#rack .rr:last-child .t')], el = ts[ts.length - 1] || q('#rack .t'); return el && { el, from: mid(el), to: freeSpot() }; }
+    if (st === 2) { const el = $('deck'); return el && { el, from: mid(el), to: freeSpot() }; }
+    if (st === 3) { const el = q(`#rack .t[data-id="${tut.junk}"]`); return el && { el, from: mid(el), to: mid($('d0')) }; }
+    if (st === 5) { const el = q('#d3 .t'); return el && { el, from: mid(el), to: freeSpot() }; }
+    if (st === 6) { const el = q('#bottom-mid [data-arrange=run]'); return el && { tap: true, from: mid(el) }; }
+    if (st === 7) { const el = q('#rack .t.win, #rack .t.beat'); return el ? { el, from: mid(el), to: mid($('center')) } : { tap: true, from: mid(q('#bottom-mid [data-arrange=run]')) }; }
+    return null;
+  }
+  const TIP = { x: 21, y: -10 };                                             // parmak ucunun el resmindeki yeri
+  const trail = $('tut-trail'), tails = [...trail.querySelectorAll('.tt-t')], says = [...hand.querySelectorAll('.th-say')], T = p => `translate(${(p.x - TIP.x).toFixed(1)}px, ${(p.y - TIP.y).toFixed(1)}px)`;
+  let lastTo = null;
+  // elin üstündeki konuşma balonu: k = 0/1 (iki metin sırayla görünür), p: elin o andaki yeri; balon ekranın dışına taşmaz
+  function say(k, key, p, up = 40) {
+    const b = says[k]; b.textContent = key ? I18N.t(key) : ''; b.classList.toggle('on', !!key); if (!key) return;
+    const w = b.offsetWidth, W = document.body.clientWidth, x = Math.min(Math.max(p.x - w / 2, 8), W - w - 8);
+    b.style.left = `${(x - p.x + TIP.x).toFixed(1)}px`; b.style.top = `${TIP.y - up - b.offsetHeight}px`; b.style.setProperty('--ax', `${(p.x - x).toFixed(1)}px`);
+  }
+  // hamlenin iki yazısı: önce ne tutulacak, sonra nereye bırakılacak
+  const words = () => ({ 1: ['hand_hold', 'hand_drop'], 2: ['hand_deck', 'hand_drop'], 3: ['hand_hold', 'hand_drop'], 5: ['hand_take', 'hand_drop'], 6: ['hand_press'], 7: ['hand_hold', 'hand_mid'] }[tut.step] || []);
+  function route(m) {                                                      // taşın izleyeceği yay: iz, el ve taş aynı yolu kullanır
+    const d = Math.hypot(m.to.x - m.from.x, m.to.y - m.from.y), c = { x: (m.from.x + m.to.x) / 2, y: (m.from.y + m.to.y) / 2 - Math.min(70, d * .24) }, P = `M${m.from.x} ${m.from.y}Q${c.x} ${c.y} ${m.to.x} ${m.to.y}`;
+    trail.querySelectorAll('path').forEach(p => p.setAttribute('d', P)); trail.classList.add('on'); return tails[0];
+  }
+  function praise(p) {                                                     // doğru hamle: el olduğu yerde kutlar
+    hand.hidden = false; hand.classList.add('open'); hand.style.transform = `translate(${p.x - 32}px, ${p.y - 30}px)`; say(1, '', p); say(0, 'hand_ok', { x: p.x - 32 + TIP.x, y: p.y }, 0);
+    if (!sleep()) handAnims.push(hand.querySelector('svg').animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.1) rotate(-8deg)', opacity: 1, offset: .35 }, { transform: 'rotate(8deg)', offset: .6 }, { transform: 'none', opacity: 1 }], { duration: 620, easing: 'ease-out', fill: 'both' }));
+  }
+  // oyuncu taşı tuttu: el bırakılacak yere geçer, orada bekler; kesikli yol taştan hedefe akar
+  function guide(m) {
+    handOff(); hand.hidden = false; hand.classList.add('held'); hand.style.transform = T(m.to); say(1, '', m.to); say(0, words()[1], m.to); route(m); trail.classList.add('held');
+    if (!sleep()) handAnims.push(hand.querySelector('svg').animate([{ transform: 'translateY(9px)' }, { transform: 'none' }], { duration: 520, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }));
+  }
+  function handOn() {
+    handOff(); const st = STEPS[tut.step], off = sleep();
+    if (st.block) {                                                        // karşılama ve tebrik: kartın köşesinden el sallar
+      const c = rectOf($('tut-card')), x = c.x + c.w - 34, y = c.y - 58; hand.hidden = false; hand.classList.add('open'); hand.style.transform = `translate(${x}px, ${y}px)`; say(1, '', c); say(0, tut.step ? 'hand_bye' : 'hand_hi', { x: x + TIP.x, y }, 0);
+      if (!off) handAnims.push(hand.querySelector('svg').animate([{ transform: 'translateY(26px) rotate(14deg)', opacity: 0 }, { transform: 'none', opacity: 1, offset: .12 }, ...[1, -1, 1, -1, 0].map((s, i) => ({ transform: `rotate(${s * 15}deg)`, opacity: 1, offset: .2 + i * .09 })), { transform: 'none', opacity: 1 }], { duration: 3200, iterations: 1, easing: 'ease-in-out', fill: 'both' }));
+      return;
+    }
+    if (st.watch) {                                                        // botları izlerken sıradaki oyuncuyu gösterir
+      let last = -1; hand.hidden = false; hand.classList.add('walk'); say(0, '', {}); say(1, '', {});
+      const step = () => { if (!tut || S.turn === last) return; last = S.turn; const t = last ? document.querySelector(`#${SEATS[last]} .plate`) : $('rack'); if (!t) return; const r = rectOf(t), p = { x: r.x + r.w / 2, y: r.y + (last ? r.h - 8 : 10) + TIP.y }; hand.style.transform = T(p); say(0, last ? 'hand_turn' : '', p, last ? -96 : 40); };
+      step(); watchTmr = setInterval(step, 120); return;
+    }
+    const m = moveOf(); if (!m) return handSoon(500);
+    if (m.tap) m.from.y -= 6;
+    hand.hidden = false; lastTo = m.to || m.from; const [a, b] = m.tap ? ['hand_press'] : words(); say(0, a, m.from, m.tap ? 30 : 40); say(1, off ? '' : b, m.to || m.from);
+    if (off) { hand.style.transform = T(m.from); if (m.to) route(m); return; }
+    const rest = { x: m.from.x + 26, y: m.from.y + 34 }, opt = { duration: m.tap ? 2600 : 4800, iterations: Infinity, fill: 'both' }, io = 'cubic-bezier(.45, 0, .25, 1)';
+    const ring = hand.querySelector('.th-ring'), svg = hand.querySelector('svg'), down = 'scale(.9) rotate(-4deg)';
+    const show = (el, i, o, hid = 'translateY(6px) scale(.92)') => handAnims.push(el.animate([{ opacity: 0, transform: hid }, ...(i ? [{ opacity: 0, transform: hid, offset: i }] : []), { opacity: 1, transform: 'none', offset: i + .05 }, { opacity: 1, transform: 'none', offset: o }, { opacity: 0, transform: hid, offset: o + .05 }, { opacity: 0, transform: hid }], opt));
+    if (m.tap) {
+      show(says[0], .08, .86);
+      handAnims.push(hand.animate([{ transform: T(rest), opacity: 0, easing: io }, { transform: T(m.from), opacity: 1, offset: .2 }, { transform: T(m.from), opacity: 1, offset: .86, easing: 'ease-in' }, { transform: T(rest), opacity: 0 }], opt),
+        svg.animate([{ transform: 'none' }, { transform: 'none', offset: .4 }, { transform: down, offset: .47 }, { transform: 'none', offset: .58 }, { transform: 'none' }], opt),
+        ring.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(.2)', opacity: .9, offset: .47 }, { transform: 'scale(1.5)', opacity: 0, offset: .74 }, { transform: 'scale(1.5)', opacity: 0 }], opt));
+      return;
+    }
+    // yol boyunca örnekler: el, taş ve iz tek bir zaman çizelgesinden okunur, birbirinden kopmaz
+    const A = .3, Z = .6, N = 14, path = route(m), len = path.getTotalLength(), sm = t => t * t * (3 - 2 * t);
+    const way = Array.from({ length: N + 1 }, (_, i) => { const q = sm(i / N), p = path.getPointAtLength(len * q); return { q, x: p.x, y: p.y, offset: +(A + (Z - A) * i / N).toFixed(4) }; });
+    show(says[0], .05, .3); show(says[1], .36, .84);
+    handAnims.push(hand.animate([{ transform: T(rest), opacity: 0, easing: io }, { transform: T(m.from), opacity: 1, offset: .12 }, ...way.map(p => ({ transform: T(p), opacity: 1, offset: p.offset })), { transform: T(m.to), opacity: 1, offset: .86, easing: 'ease-in' }, { transform: T({ x: m.to.x + 20, y: m.to.y + 26 }), opacity: 0, offset: .93 }, { transform: T(rest), opacity: 0 }], opt),
+      svg.animate([{ transform: 'none' }, { transform: 'none', offset: .2 }, { transform: down, offset: .27 }, { transform: down, offset: .62 }, { transform: 'none', offset: .68 }, { transform: 'none' }], opt),
+      ring.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(.2)', opacity: .85, offset: .25 }, { transform: 'scale(1.25)', opacity: 0, offset: .4 }, { transform: 'scale(1.25)', opacity: 0 }], opt));
+    // iz: üç katlı, uca doğru kalınlaşan yumuşak kuyruk; taş varınca kuyruk da toplanır
+    tails.forEach((t, k) => { const L = [46, 30, 15][k], D = (s, e) => `0 ${s.toFixed(1)} ${Math.max(.1, e - s).toFixed(1)} 300`;
+      handAnims.push(t.animate([{ strokeDasharray: D(0, 0), opacity: 0 }, { strokeDasharray: D(0, 0), opacity: 0, offset: A }, ...way.slice(1).map(p => ({ strokeDasharray: D(Math.max(0, p.q * 100 - L * Math.min(1, p.q * 2)), p.q * 100), opacity: 1, offset: p.offset })), { strokeDasharray: D(100, 100), opacity: 0, offset: Z + .08 }, { strokeDasharray: D(100, 100), opacity: 0 }], opt)); });
+    // elin taşıdığı taşın kopyası
+    const cs = getComputedStyle(m.el); ghost = m.el.cloneNode(true); ghost.removeAttribute('id'); delete ghost.dataset.k; delete ghost.dataset.id;
+    ghost.classList.remove('rack', 'glow', 'win', 'beat', 'sel', 'top', 'fly', 'land', 'disc', 'lifted'); ghost.classList.add('tut-ghost');
+    ghost.style.cssText = `--tw:${cs.width};--th:${cs.height};left:0;top:0;width:${cs.width};height:${cs.height};color:${cs.color}`; $('tutorial').insertBefore(ghost, hand);
+    const w = parseFloat(cs.width), h = parseFloat(cs.height), G = (p, k = 'scale(1)') => `translate(${(p.x - w / 2).toFixed(1)}px, ${(p.y - h / 2).toFixed(1)}px) ${k}`;
+    handAnims.push(ghost.animate([{ transform: G(m.from), opacity: 0 }, { transform: G(m.from), opacity: 0, offset: .24 }, ...way.map(p => ({ transform: G(p, 'scale(1.08)'), opacity: 1, offset: p.offset })), { transform: G(m.to), opacity: 1, offset: .66 }, { transform: G(m.to), opacity: 1, offset: .82 }, { transform: G(m.to), opacity: 0, offset: .9 }, { transform: G(m.from), opacity: 0 }], opt));
+  }
+  const acting = () => tut && !STEPS[tut.step].watch && !STEPS[tut.step].block;
+  document.addEventListener('pointerdown', e => { if (!acting()) return; const m = moveOf(); if (m && m.to && e.target.closest && e.target.closest('.t, #deck') && (m.el.contains(e.target) || tut.step === 1 && e.target.closest('#rack .t'))) { lastTo = m.to; guide(m); } else handOff(); }, true);
+  for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { if (acting()) { handOff(); handSoon(1300); } }, true);
   // Alıştırmayı başlat. back: dönülecek gerçek oyunun kaydı (yoksa sonunda yeni oyun)
   async function start(back) {
     if (tut) return;
     clearTimeout(timer); await save();
     tut = { step: 0, back, hold: true };
     deal(); showTitle(); render();
-    $('tutorial').hidden = false; requestAnimationFrame(place);
+    $('tutorial').hidden = false; requestAnimationFrame(place); handSoon(450);
   }
   // Rehberi sessizce kapat (oyuncu menüden başka bir oyuna geçti); dönülecek oyun açılmaz
-  function abort() { if (!tut) return; tut = null; $('tutorial').hidden = true; mark(); }
+  function abort() { if (!tut) return; tut = null; handOff(); $('tutorial').hidden = true; mark(); }
   async function end() {
     if (!tut) return;
     const back = tut.back; tut = null;
-    $('tutorial').hidden = true; mark(); clearTimeout(timer); resetMoods(); setUndo(null);
+    $('tutorial').hidden = true; handOff(); mark(); clearTimeout(timer); resetMoods(); setUndo(null); setTimeout(Greet.check, 300);
     const sv = back && await Store.load(back);                            // alıştırma eli hiç kaydedilmedi; sadece bırakılır
     if (sv && Okey.validState(sv.state)) openSave(sv); else { cur = null; S = null; await newGame(false); }
   }
@@ -1445,7 +1572,7 @@ const Tutorial = (() => {
     setTimeout(() => tut && go(tut.step + 1), action === 'finish' ? 700 : 350);
   }
   function tick() { if (tut && STEPS[tut.step].wait === 'myturn' && S.turn === 0 && S.phase === 'draw') done('myturn'); }
-  function nudge() { const c = $('tut-card'); c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge'); }
+  function nudge() { const c = $('tut-card'); c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge'); handSoon(350); }   // yanlış hamle: el hemen doğrusunu gösterir
   $('tut-next').onclick = () => (tut.step === STEPS.length - 1 ? end() : go(tut.step + 1));
   $('tut-skip').onclick = end;
   document.addEventListener('keydown', e => {
@@ -1455,8 +1582,8 @@ const Tutorial = (() => {
     else return;
     e.preventDefault(); e.stopPropagation();
   }, true);
-  addEventListener('resize', () => { if (tut) place(); });
-  document.addEventListener('langchange', () => { if (tut) place(); });
+  addEventListener('resize', () => { if (tut) { place(); handOff(); handSoon(300); } });
+  document.addEventListener('langchange', () => { if (tut) { place(); handOff(); handSoon(300); } });
   return { start, end, abort, seen, allows, done, tick, place, active: () => !!tut };
 })();
 window.Tutorial = Tutorial;
@@ -1499,7 +1626,7 @@ document.querySelectorAll('.lens, .seg, .levels').forEach(glassify);
   const id = await Store.currentId(), sv = id && await Store.load(id);
   const ok = sv && Okey.validState(sv.state) && !(sv.state.over && !sv.state.match);   // maç öncesinden kalma bitmiş oyun açılmaz
   if (!Tutorial.seen()) Tutorial.start(ok ? sv.id : null);                 // ilk açılış: dilden sonra rehber, sonunda oyuna geçilir
-  else if (ok) openSave(sv); else await newGame(false);
+  else { if (ok) openSave(sv); setTimeout(Greet.check, 250); if (!ok) await newGame(false); }   // özel gün karşılaması: rehber sürüyorsa bitince (Tutorial.end)
 })();
 // ---- test modu: seçilen rütbenin atlama animasyonunu oynat (lig geçişi olan rütbelerde kapı sahnesi de gelir) ----
 function fillAnimTest() {
