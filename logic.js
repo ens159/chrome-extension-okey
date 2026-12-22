@@ -110,12 +110,23 @@ const Okey = (() => {
 
   // Istakayı diz: 'run' = seri/per grupları, 'pair' = çiftler. Döner: taş grupları (son grup: kalanlar, boş olabilir)
   function arrange(hand, ok, mode) {
+    // 15 taşla bitilebiliyorsa: atılacak taş (varsa okey) ayrılır, kalan 14 taş bitiş düzenine girer. Yoksa okey bir gruba katılıp eli bozabilir
+    if (hand.length === 15) for (const out of [...hand].sort((a, b) => isOk(b, ok) - isOk(a, ok))) {
+      const left = hand.filter(t => t !== out); if (!canWin(left, ok)) continue;
+      const g = arrangeAll(left, ok, mode), extra = g.pop();
+      if (!extra.length && rackWins(g, ok)) return [...g, [out]];
+    }
+    return arrangeAll(hand, ok, mode);
+  }
+  function arrangeAll(hand, ok, mode) {
     const jokers = hand.filter(t => isOk(t, ok)), pool = {};
     for (const t of hand) if (!isOk(t, ok)) { const f = face(t, ok); (pool[f.c + '-' + f.n] = pool[f.c + '-' + f.n] || []).push(t); }
     const groups = [];
     if (mode === 'pair') {
       for (const k of Object.keys(pool)) while (pool[k].length >= 2) groups.push(pool[k].splice(0, 2));
       groups.sort((a, b) => byFace(ok)(a[0], b[0]));
+      const lone = Object.values(pool).flat();                               // teklerin hepsine okey yetiyorsa her biri okeyle eşlenir (çifte bitiş)
+      if (lone.length && lone.length <= jokers.length) for (const k of Object.keys(pool)) while (pool[k].length) groups.push([pool[k].pop(), jokers.pop()]);
       if (jokers.length) groups.push(jokers.splice(0));
     } else {
       const { cnt, j } = counts(hand, ok);
