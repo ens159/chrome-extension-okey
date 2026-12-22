@@ -11,7 +11,14 @@ const Store = (() => {
     set(o) { for (const x in o) localStorage.setItem(x, JSON.stringify(o[x])); return Promise.resolve(); },
     remove(k) { for (const x of [].concat(k)) localStorage.removeItem(x); return Promise.resolve(); },
   };
-  const get = async k => (await area.get(k)) || {};
+  // okuma bir an başarısız olabilir (tarayıcı yeni açılırken): iki kez daha dene, yine olmazsa hata ver
+  async function get(k) {
+    for (let i = 0; ; i++) {
+      try { return (await area.get(k)) || {}; } catch (e) { if (i >= 2) throw e; await new Promise(res => setTimeout(res, 300 * (i + 1))); }
+    }
+  }
+  // sonucu beklenmeyen yazma: başarısız olursa oyun sürer, bir sonraki hamle zaten yeniden kaydeder
+  const bg = p => Promise.resolve(p).catch(e => { console.warn('Okey: kayıt yazılamadı', e && e.message); });
 
   async function list() {
     const all = await get(null);
@@ -57,5 +64,5 @@ const Store = (() => {
   async function addMatch(rec) { const h = await matches(); h.push(rec); await area.set({ [MH]: h.slice(-HMAX) }); }
   const clearHistory = () => area.remove([HIST, MH]);
 
-  return { list, load, put, remove, currentId, setCurrent, newId, randomName, migrate, get, set: o => area.set(o), history, addHistory, clearHistory, matches, addMatch };
+  return { bg, list, load, put, remove, currentId, setCurrent, newId, randomName, migrate, get, set: o => area.set(o), history, addHistory, clearHistory, matches, addMatch };
 })();

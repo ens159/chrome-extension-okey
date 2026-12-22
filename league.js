@@ -47,13 +47,9 @@ const League = (() => {
   // Rütbeyi oku. Depo okunamazsa HATA verir, asla 0 LP dönmez: yoksa üstüne yazan kod gerçek rütbeyi silerdi.
   // Asıl kayıt yoksa ya da bozuksa sırayla yedeğe ve maç geçmişindeki son LP'ye bakılır.
   async function read() {
-    for (let i = 0; ; i++) {
-      try {
-        const r = await Store.get(['league', 'league_backup']), ok = clean(r.league) || clean(r.league_backup); if (ok) return ok;
-        const M = (await Store.matches()).filter(m => num(m.after)).sort((a, b) => a.t - b.t); if (!M.length) return { ...DEF };
-        return { lp: M[M.length - 1].after, matches: M.length, firsts: M.filter(m => m.place === 1).length, peak: Math.max(...M.map(m => rankOf(m.after))) };
-      } catch (e) { if (i >= 2) throw e; await new Promise(res => setTimeout(res, 300 * (i + 1))); }
-    }
+    const r = await Store.get(['league', 'league_backup']), ok = clean(r.league) || clean(r.league_backup); if (ok) return ok;   // Store.get kendisi üç kez dener
+    const M = (await Store.matches()).filter(m => num(m.after)).sort((a, b) => a.t - b.t); if (!M.length) return { ...DEF };
+    return { lp: M[M.length - 1].after, matches: M.length, firsts: M.filter(m => m.place === 1).length, peak: Math.max(...M.map(m => rankOf(m.after))) };
   }
   async function load() { try { return await read(); } catch (e) { return { ...DEF }; } }   // yalnız göstermek için; yazmadan önce read() kullan
   const save = st => clean(st) ? Store.set({ league: st, league_backup: st }) : Promise.reject(new Error('league'));
