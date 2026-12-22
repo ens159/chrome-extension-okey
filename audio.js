@@ -5,7 +5,7 @@ const Sound = (() => {
   let musicGain = null;
   let sfxGain = null;                                                      // efekt sesleri ayrı kanalda: ses düzeyi ayrı ayarlanır
   let sfxVol = 1;
-  let isMuted = false;
+  let isMuted = true;                                                       // oyun sessiz başlar; oyuncu isterse açar
   let isMusicPlaying = false;
   let musicTimer = null;
   let chordIndex = 0;
@@ -199,6 +199,29 @@ const Sound = (() => {
   // 5. LP sayacı: hızla tırmanan minik tıklar
   // Seri/Çift Diz: taşlar ıstakaya dalga gibi yerleşirken art arda yumuşak, hafifçe yükselen tıkırtılar;
   // sonunda taşların yerine oturduğunu duyuran iki tok vuruş. Görüntüdeki dalgayla aynı tempoda.
+  // Çekmece (menü): kısa ahşap sürtünmesi, sonunda tok bir oturma
+  function playDrawer() {
+    const ac = getCtx();
+    if (!ac || isMuted) return;
+    const now = ac.currentTime + 0.01, src = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = noiseBuf(ac, 0.4); bp.type = 'bandpass'; bp.Q.value = 1.1; bp.frequency.setValueAtTime(420, now); bp.frequency.linearRampToValueAtTime(780, now + 0.3);
+    g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.1, now + 0.07); g.gain.linearRampToValueAtTime(0.0005, now + 0.36);
+    src.connect(bp); bp.connect(g); g.connect(sfxGain); src.start(now); src.stop(now + 0.4);
+    const o = ac.createOscillator(), k = ac.createGain(), t = now + 0.33;
+    o.type = 'sine'; o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(82, t + 0.09);
+    k.gain.setValueAtTime(0.16, t); k.gain.exponentialRampToValueAtTime(0.0005, t + 0.13);
+    o.connect(k); k.connect(sfxGain); o.start(t); o.stop(t + 0.14);
+  }
+  // Özel gün karşılaması: dört yumuşak çan
+  function playGreet() {
+    const ac = getCtx();
+    if (!ac || isMuted) return;
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => [1, 2.76].forEach((m, j) => {
+      const t = ac.currentTime + 0.25 + i * 0.19, o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = f * m; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(j ? 0.012 : 0.06, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0003, t + (j ? 0.35 : 1.3));
+      o.connect(g); g.connect(sfxGain); o.start(t); o.stop(t + 1.4);
+    }));
+  }
   function playArrange(n = 14) {
     const ac = getCtx();
     if (!ac || isMuted) return;
@@ -320,7 +343,7 @@ const Sound = (() => {
 
   function init() {
     try {
-      isMuted = localStorage.getItem('okey.sound_muted') === '1';
+      isMuted = localStorage.getItem('okey.sound_muted') !== '0';            // yalnız kendi açtıysa sesli
       const sv = parseFloat(localStorage.getItem('okey.sfx_vol')); if (!isNaN(sv)) sfxVol = Math.max(0, Math.min(1, sv));
       const mv = parseFloat(localStorage.getItem('okey.music_vol')); if (!isNaN(mv) && typeof Music !== 'undefined') Music.setVolume(mv);
       const t = localStorage.getItem('okey.music_track');
@@ -351,6 +374,8 @@ const Sound = (() => {
     playTally,
     playLeagueUp,
     playArrange,
+    playDrawer,
+    playGreet,
     playDemote,
     playSlam,
     playOkey,
