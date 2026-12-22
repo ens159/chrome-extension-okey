@@ -309,7 +309,7 @@ html.win body, :root[data-theme].win body, :root[data-gfx].win body { background
 .seg[data-key="theme"] [data-v="oak"]::before { background: linear-gradient(135deg, #416b8a 50%, #b38f63 50%); }
 
 /* müzik paneli */
-.pop { top: 60px; width: 264px; border: 0; border-radius: var(--r-l); box-shadow: 0 4px 0 var(--paper-edge), 0 0 0 1px var(--card-border); }
+.pop { top: 60px; width: 292px; border: 0; border-radius: var(--r-l); box-shadow: 0 4px 0 var(--paper-edge), 0 0 0 1px var(--card-border); }
 .pop::before { border: 0; border-radius: 3px 0 0 0; }
 #trk-list b { font-size: 13.5px; } #trk-list small, .vol, .pop-head small { font-size: 12px; }
 #trk-list button.sel { color: var(--accent-ink); }
@@ -538,6 +538,7 @@ html.win body, :root[data-theme].win body, :root[data-gfx].win body { background
 #trk-list button { grid-template: 34px / 18px auto minmax(0, 1fr); align-items: center; height: 34px; padding: 0 11px 0 9px; }
 #trk-list b, #trk-list small { grid-row: 1; white-space: nowrap; } #trk-list .eq { grid-row: 1; }
 #trk-list small { grid-column: 3; text-align: right; color: var(--ink-2); opacity: 1; font-weight: 600; }
+#trk-list li:last-child button { grid-template: 20px 16px / 18px minmax(0, 1fr); row-gap: 0; height: 44px; align-content: center; } #trk-list li:last-child .eq { grid-row: 1 / 3; } #trk-list li:last-child small { grid-area: 2 / 2; text-align: left; }   /* sürpriz: açıklama uzun dillerde sığsın diye altta */
 #trk-list button.sel, #trk-list button.sel small { color: var(--ink); opacity: 1; }
 #trk-list button:not(.sel):hover { background: var(--soft); }
 #trk-list > .glass { background: var(--knob); box-shadow: var(--knob-sh); }

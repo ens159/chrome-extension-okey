@@ -259,7 +259,7 @@ function say(p, mood, chance = 1) {
 // Süre, sıranın sana geçtiği andan ya da son hareketinden (tıklama, sürükleme, tuş) sayılır;
 // taş dizerken kimse söylenmez. 6 sn: biri sıkılır · 12 sn: biri sitem eder · 20 sn: herkes kızar · sonra 15 sn'de bir söylenirler.
 let turnAt = 0, lastAct = 0, nagStep = 0;
-const busy = () => turning || (tut && tut.hold) || ['level-pick', 'settings', 'lang-first', 'stats'].some(id => { const e = document.getElementById(id); return e && !e.hidden; });
+const busy = () => turning || (tut && tut.hold) || !!document.querySelector('.ladder-wrap, .rankup, .greet:not(.out)') || ['level-pick', 'settings', 'lang-first', 'stats'].some(id => { const e = document.getElementById(id); return e && !e.hidden; });
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { lastAct = Date.now(); }, true));
 function nagReset() { turnAt = lastAct = Date.now(); nagStep = 0; }
 setInterval(() => {
@@ -340,6 +340,7 @@ function askLevel(cancelable) {
   return new Promise(res => {
     const done = v => { $('level-pick').hidden = true; document.removeEventListener('keydown', esc, true); res(v); };
     const esc = e => {
+      if (document.querySelector('.rankup') || (e.key === 'Enter' && document.activeElement === $('level-cancel'))) return;   // kutlama üstteyken ve Vazgeç seçiliyken Enter maçı başlatmasın
       if (e.key === 'Escape' && cancelable) { e.stopPropagation(); done(null); }
       else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); $('level-start').click(); }
     };
@@ -362,7 +363,7 @@ function deal(level, bots, match) {
   const starter = match.dealer;
   const hands = [0, 1, 2, 3].map(p => deck.splice(0, p === starter ? 15 : 14));
   S = { deck, hands, discards: [[], [], [], []], ind, okey, turn: starter, phase: 'discard', over: false, winner: null, level, bots, taken: [[], [], [], []], match };
-  resetMoods(); setUndo(null); handMade = false; sel = null; shownResult = '';
+  resetMoods(); setUndo(null); handMade = false; sel = null; shownResult = ''; resultHold = 0;
   layout();
 }
 // ---- yeni maça geçiş: sağdan kağıt gibi bir sayfa gelir (başlık + rastgele komik bir cümle), arkada el dağıtılır;
@@ -407,7 +408,7 @@ async function newGame(cancelable = true, preset = null, kind = 'new') {
   clearTimeout(timer); cur = null; sel = null;                            // eski oyunun bekleyen bot hamlesi/kaydı araya girmesin
   const len = League.LENS[pick.len] ? pick.len : 'classic', start = League.LENS[len].start;
   const match = { len, start, scores: [start, start, start, start], hand: 1, dealer: Math.floor(Math.random() * 4), done: false, last: null, lp: null, look };
-  const taken = (await Store.list()).map(sv => sv.name);
+  const taken = (await Store.list().catch(() => [])).map(sv => sv.name);   // liste okunamazsa geçiş kartı ekranda kalmasın
   deal(pick.level, bots, match);
   cur = { id: Store.newId(), name: Store.randomName(taken), created: Date.now() };
   Store.setCurrent(cur.id); showTitle(); next();
@@ -433,7 +434,7 @@ function openSave(sv) {
     const st = League.LENS.classic.start;
     S.match = { len: 'classic', start: st, scores: [st, st, st, st], hand: 1, dealer: S.turn, done: false, last: null, lp: null };
   }
-  resetMoods(); setUndo(null); handMade = false; shownResult = '';
+  resetMoods(); setUndo(null); handMade = false; shownResult = ''; resultHold = 0;   // önceki elin bitiş efekti bu oyunu bekletmesin
   if (S.hands[0].some(t => t.x == null)) {                                // eski kayıt: 2×16 sabit hücre (t.s) düzeni
     if (S.hands[0].some(t => t.s == null)) layout();
     else S.hands[0].forEach(t => { t.r = t.s >= 16 ? 1 : 0; t.x = t.s % 16; delete t.s; });
@@ -1004,7 +1005,8 @@ function preview(t, at) {                                                 // bı
   }
 }
 document.addEventListener('pointerdown', e => {
-  if (e.button !== 0 || !S || S.over) return;
+  if (e.button !== 0 || !e.isPrimary || !S || S.over) return;
+  if (drag) endDrag(null, true);                                          // bırakıldığı duyulmamış eski sürükleme
   const el = e.target.closest('[data-k]'); if (!el) return;
   const k = el.dataset.k, id = +el.dataset.id;
   const rect = el.getBoundingClientRect();
@@ -1012,7 +1014,7 @@ document.addEventListener('pointerdown', e => {
   e.preventDefault();
 });
 document.addEventListener('pointermove', e => {
-  if (!drag) return;
+  if (!drag || !S) return;
   if (!drag.live) {
     if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4) return;   // küçük titreme tıklama sayılsın
     drag.live = true;
@@ -1045,6 +1047,7 @@ function endDrag(e, cancel) {
   if (!d || !d.live) return;
   justDragged = true; setTimeout(() => { justDragged = false; }, 0);
   document.documentElement.classList.remove('dragging'); $('d0').classList.remove('hot'); $('center').classList.remove('hot');
+  if (!S) { d.float.remove(); return; }                                    // sürüklerken oyun kapandı (rehberden çıkıldı)
   const me = S.hands[0], mine = S.turn === 0;
   const valid = !cancel && !S.over && (d.toDisc || d.toFin || (d.at && (d.k === 'rack' || (mine && S.phase === 'draw'))));
   if (!valid) return flyBack(d);
@@ -1135,6 +1138,7 @@ function showTitle() {
   isDevName(cur.name).then(d => { document.documentElement.dataset.dev = d ? '1' : ''; if (!d) return devRestore(); }).catch(console.error);   // test modu bayrağı (yeniden açılışta da)
 }
 $('title').onclick = () => {
+  if (!cur) return;
   const inp = $('title-input'); inp.value = cur.name;
   $('title').hidden = true; inp.hidden = false; inp.focus(); inp.select();
 };
@@ -1562,7 +1566,7 @@ const Tutorial = (() => {
   function abort() { if (!tut) return; tut = null; handOff(); $('tutorial').hidden = true; mark(); }
   async function end() {
     if (!tut) return;
-    const back = tut.back; tut = null;
+    const back = tut.back; tut = null; if (drag) endDrag(null, true);
     $('tutorial').hidden = true; handOff(); mark(); clearTimeout(timer); resetMoods(); setUndo(null); setTimeout(Greet.check, 300);
     const sv = back && await Store.load(back);                            // alıştırma eli hiç kaydedilmedi; sadece bırakılır
     if (sv && Okey.validState(sv.state)) openSave(sv); else { cur = null; S = null; await newGame(false); }
@@ -1578,14 +1582,15 @@ const Tutorial = (() => {
   }
   function done(action) {                                                 // hamle yapıldı: beklenen buysa ilerle
     if (!tut || STEPS[tut.step].wait !== action) return;
-    setTimeout(() => tut && go(tut.step + 1), action === 'finish' ? 700 : 350);
+    const T = tut, k = tut.step;                                          // art arda iki hamle (ör. iki kez Seri Diz) bir adımı atlatmasın
+    setTimeout(() => tut === T && T.step === k && go(k + 1), action === 'finish' ? 700 : 350);
   }
   function tick() { if (tut && STEPS[tut.step].wait === 'myturn' && S.turn === 0 && S.phase === 'draw') done('myturn'); }
   function nudge() { const c = $('tut-card'); c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge'); handSoon(350); }   // yanlış hamle: el hemen doğrusunu gösterir
   $('tut-next').onclick = () => (tut.step === STEPS.length - 1 ? end() : go(tut.step + 1));
   $('tut-skip').onclick = end;
   document.addEventListener('keydown', e => {
-    if (!tut) return;
+    if (!tut || ['settings', 'stats', 'level-pick'].some(id => !$(id).hidden) || document.querySelector('.ladder-wrap')) return;   // üstte açık pencere varsa tuş onundur
     if (e.key === 'Escape') end();
     else if ((e.key === 'Enter' || e.key === 'ArrowRight') && STEPS[tut.step].btn) $('tut-next').click();
     else return;
@@ -1629,8 +1634,7 @@ document.querySelectorAll('.lens, .seg, .levels').forEach(glassify);
     if (id != null) { chrome.windows.update(id, { focused: true }); window.close(); return; }
   }
   await askLanguage();                                                    // ilk açılışta dil sorulur
-  await Store.migrate(Okey.validState);
-  await archiveFinished();
+  try { await Store.migrate(Okey.validState); await archiveFinished(); } catch (e) { console.error(e); }   // eski kayıt taşınamazsa da oyun açılsın
   LG = await League.load(); renderRank();
   const id = await Store.currentId(), sv = id && await Store.load(id);
   const ok = sv && Okey.validState(sv.state) && !(sv.state.over && !sv.state.match);   // maç öncesinden kalma bitmiş oyun açılmaz
