@@ -16,11 +16,13 @@
   </div>
 </header>
 <div id="music-pop" class="pop" hidden>
-  <div class="pop-head"><b data-i18n="music">Müzik</b><small id="music-muted" data-i18n="muted" hidden>(sessiz)</small><button id="sound-btn" class="btn ghost icon" data-i18n-aria="sound_aria" title="Ses ve Müzik (Aç/Kapat)" aria-label="Ses ve Müzik">
+  <div class="pop-head"><b id="music-name" data-i18n="music">Müzik</b><small id="music-parts"></small><small id="music-muted" data-i18n="muted" hidden>(sessiz)</small><button id="sound-btn" class="btn ghost icon" data-i18n-aria="sound_aria" title="Ses ve Müzik (Aç/Kapat)" aria-label="Ses ve Müzik">
       <svg id="snd-on" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
       <svg id="snd-off" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
     </button></div>
+  <div class="lens" id="trk-tabs"><button type="button" data-tab="theme" data-i18n="trk_themes">Temalar</button><button type="button" data-tab="inst" data-i18n="trk_insts">Enstrümanlar</button></div>
   <ul id="trk-list"></ul>
+  <div class="trk-act"><button type="button" id="trk-surprise" data-i18n-title="surprise_d"><span class="eq"><i></i><i></i><i></i></span><b data-i18n="surprise">Sürpriz</b></button><button type="button" id="trk-again" data-i18n-title="trk_again_d"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4.5V11h-6.5"/></svg><b data-i18n="trk_again">Farklı çal</b></button></div>
   <label class="vol"><span data-i18n="vol_music">Müzik</span><input type="range" id="vol-music" min="0" max="100" step="1"></label>
   <label class="vol"><span data-i18n="vol_sfx">Efektler</span><input type="range" id="vol-sfx" min="0" max="100" step="1"></label>
 </div>

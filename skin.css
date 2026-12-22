@@ -316,7 +316,7 @@ html.win body, :root[data-theme].win body, :root[data-gfx].win body { background
 #trk-list button.sel small { opacity: .85; }
 #trk-list .sel .eq i { background: var(--accent-ink); }
 #trk-list > .glass { border: 0; border-radius: 10px; background: var(--accent); box-shadow: none; }
-#trk-list li:last-child button:not(.sel) b, .chip-f.okey b, .lc.next .lc-tag { color: var(--accent-text); }
+.chip-f.okey b, .lc.next .lc-tag { color: var(--accent-text); }
 .vol input::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--accent-edge) var(--p, 50%), var(--track) var(--p, 50%)); }
 
 /* istatistik, rehber */
@@ -531,6 +531,7 @@ html.win body, :root[data-theme].win body, :root[data-gfx].win body { background
 /* müzik: tek satırlık liste; çalan parça ses çubuklarından belli */
 .pop-head { display: flex; align-items: center; gap: 6px; height: 36px; margin: 0 0 4px; padding: 0 0 0 9px; }
 .pop-head b { font-size: 15px; color: var(--ink); }
+#music-pop .pop-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 8px; align-content: center; } #music-name { grid-column: 1; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #music-parts { grid-area: 2 / 1; line-height: 15px; color: var(--ink-2); opacity: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #music-parts:empty { display: none; } #music-muted { grid-area: 1 / 2 / span 2; align-self: center; } #sound-btn { grid-area: 1 / 3 / span 2; }
 #sound-btn, #sound-btn:hover { display: grid; place-items: center; width: 36px; height: 36px; margin-left: auto; padding: 0; border: 0; border-radius: var(--r-s); color: var(--ink); background: var(--soft); box-shadow: none; }
 #sound-btn:hover { background: var(--track); }
 #sound-btn svg { width: 18px; height: 18px; }
@@ -538,7 +539,15 @@ html.win body, :root[data-theme].win body, :root[data-gfx].win body { background
 #trk-list button { grid-template: 34px / 18px auto minmax(0, 1fr); align-items: center; height: 34px; padding: 0 11px 0 9px; }
 #trk-list b, #trk-list small { grid-row: 1; white-space: nowrap; } #trk-list .eq { grid-row: 1; }
 #trk-list small { grid-column: 3; text-align: right; color: var(--ink-2); opacity: 1; font-weight: 600; }
-#trk-list li:last-child button { grid-template: 20px 16px / 18px minmax(0, 1fr); row-gap: 0; height: 44px; align-content: center; } #trk-list li:last-child .eq { grid-row: 1 / 3; } #trk-list li:last-child small { grid-area: 2 / 2; text-align: left; }   /* sürpriz: açıklama uzun dillerde sığsın diye altta */
+.lens#trk-tabs { display: flex; margin: 0 0 6px; }
+#trk-list { min-height: 240px; align-content: start; } #trk-list[data-tab="inst"] button { height: 30px; grid-template-rows: 30px; }   /* iki sekme aynı boyda: panel zıplamaz */
+.trk-act { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0 4px; }
+.trk-act button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; height: 38px; padding: 0 8px; border: 0; border-radius: 10px; color: var(--ink); background: var(--soft); font: 700 13px/1 var(--ui); white-space: nowrap; cursor: pointer; }
+.trk-act button:hover { background: var(--track); } .trk-act button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+.trk-act button.sel { background: var(--knob); box-shadow: var(--knob-sh); } .trk-act button { position: relative; } #trk-surprise { padding-left: 30px; } .trk-act .eq { position: absolute; left: 12px; top: 50%; margin-top: -6px; } .trk-act .eq i { background: var(--accent-text); }   /* çubuklar yazının yerini değiştirmez */
+.trk-act .on .eq { opacity: 1; } .trk-act .on .eq i { animation: eq .9s ease-in-out infinite; } .trk-act .on .eq i:nth-child(2) { animation-delay: -.3s; } .trk-act .on .eq i:nth-child(3) { animation-delay: -.6s; }
+.trk-act svg { flex: none; animation: trk-turn .45s ease-out; } @keyframes trk-turn { from { transform: rotate(-300deg); } }
+@media (prefers-reduced-motion: reduce) { .trk-act svg, .trk-act .on .eq i { animation: none; } }
 #trk-list button.sel, #trk-list button.sel small { color: var(--ink); opacity: 1; }
 #trk-list button:not(.sel):hover { background: var(--soft); }
 #trk-list > .glass { background: var(--knob); box-shadow: var(--knob-sh); }
