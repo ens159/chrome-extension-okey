@@ -21,7 +21,9 @@ const Season = (() => {
     if (FIXED[id]) { const [a, b] = FIXED[id], md = day.slice(5); return a <= b ? md >= a && md <= b : md >= a || md <= b; }
     return LUNAR.some(([r, s, k]) => { const [a, b] = id === 'ramazan' ? [r, plus(s, -1)] : id === 'seker' ? [s, plus(s, 2)] : [k, plus(k, 3)]; return day >= a && day <= b; });
   }
-  const forDay = d => ORDER.find(id => hits(id, iso(d))) || null;
+  // Türkiye'nin bayramları, Ramazan ve anma günleri yalnızca oyun Türkçeyken çıkar; diğer dillerde yalnız her yerde bilinen günler
+  const WORLD = ['yilbasi', 'sevgililer', 'cadilar'];
+  const forDay = d => ORDER.find(id => (WORLD.includes(id) || I18N.lang() === 'tr') && hits(id, iso(d))) || null;
   // içinde bulunulan dönemin ilk günü (karşılama dönem başına bir kez gösterilir); gün takvimde değilse bugünün tarihi
   const start = id => { let s = iso(new Date()); if (hits(id, s)) while (hits(id, plus(s, -1))) s = plus(s, -1); return s; };
 
