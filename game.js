@@ -755,7 +755,8 @@ function render() {
   }
   const hint = S.over ? '' : canDraw ? I18N.t('hint_draw') : canDisc ? I18N.t(okWin ? 'hint_okey' : w >= 0 ? 'hint_win' : 'hint_disc')
     : I18N.t('hint_bot', { name: who(S.turn).name });
-  hintHTML = hint ? `<span class="${mine ? 'go' : ''}">${hint}</span>` : '';
+  const keys = kb && mine && !tut ? (canDraw ? [['1', 'kb_deck'], ...(S.discards[3].length ? [['2', 'kb_left']] : [])] : [['←→', 'kb_pick'], ['3', 'kb_disc'], ['4', 'kb_fin']]) : null;   // klavyeyle oynayana tuşlar
+  hintHTML = keys ? `<span class="go">${keys.map(([k, t]) => `<kbd>${k}</kbd> ${I18N.t(t)}`).join(' ')}</span>` : hint ? `<span class="${mine ? 'go' : ''}">${hint}</span>` : '';
   $('hint').innerHTML = hintHTML; $('hint').title = hint || '';         // uzun dillerde tek satıra sığmazsa üstüne gelince tamamı
   gaze();
   if ($('pts-chip')) { $('pts-chip').hidden = !S.match; if (S.match) $('pts-chip').querySelector('b').textContent = S.match.scores[0]; }   // puan: sol üstte, göze batmadan
@@ -1130,6 +1131,48 @@ document.addEventListener('click', e => {
   } else if (sel != null && e.target.closest('#d0')) {                    // seçili taşı at
     humanDiscard(S.hands[0].findIndex(t => t.id === sel));
   }
+});
+// ---- klavyeyle oynama: oklar taş seçer, Shift+ok taşır; 1 desteden çek, 2 soldakini al, 3 seçili taşı at, 4 eli bitir ----
+let kb = false;                                                           // son hamle klavyeden mi (ipucunda tuşlar görünür)
+document.addEventListener('pointerdown', () => { kb = false; }, true);
+function kbSelect(t) {
+  const old = sel != null && rackEl(sel), el = rackEl(t.id); if (old) old.classList.remove('sel');
+  sel = t.id; if (el) el.classList.add('sel');
+  const f = Okey.face(t, S.okey);
+  $('kb-say').textContent = t.fake ? `★ ${I18N.t('cl_' + f.c)} ${f.n}` : `${I18N.t('cl_' + t.c)} ${t.n}${Okey.isOk(t, S.okey) ? ', okey' : ''}`;
+}
+function kbMove(t, dx, dy) {                                               // yandaki taşla yer değiştir, boşluk varsa bir hücre kay; yukarı/aşağı öbür sıraya geç
+  const near = dx && rowOf(t.r).find(o => o !== t && Math.abs(o.x - t.x - dx) < 0.99), x = t.x + dx;
+  if (dy ? t.r + dy < 0 || t.r + dy > 1 : !near && (x < 0 || x > COLS - 1)) return;
+  setUndo(null); handMade = true;
+  animateRack(() => { if (dy) place(t, t.r + dy, t.x); else if (near) [t.x, near.x] = [near.x, t.x]; else place(t, t.r, x); });
+  if (typeof Sound !== 'undefined') Sound.playClick();
+  Tutorial.done('move');
+}
+document.addEventListener('keydown', e => {
+  if (!S || S.over || drag || e.ctrlKey || e.metaKey || e.altKey || turning) return;
+  if (document.querySelector('.ladder-wrap, .rankup, .greet:not(.out)') || ['level-pick', 'settings', 'lang-first', 'stats'].some(id => !$(id).hidden)) return;
+  if (e.target.closest && e.target.closest('input, select, textarea, #music-pop')) return;
+  const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], act = /^Digit[1-4]$|^Numpad[1-4]$/.test(e.code) && !e.shiftKey ? +e.code.slice(-1) : 0;
+  if (!dir && !act) return;
+  e.preventDefault(); if (!kb) { kb = true; render(); }
+  const me = S.hands[0], cur = me.find(t => t.id === sel), mine = S.turn === 0;
+  if (dir) {
+    const all = [...me].sort((a, b) => a.r - b.r || a.x - b.x); if (!all.length) return;
+    if (!cur) return kbSelect(all[0]);
+    if (e.shiftKey) return kbMove(cur, ...dir);
+    if (dir[0]) return kbSelect(all[(all.indexOf(cur) + dir[0] + all.length) % all.length]);
+    const row = me.filter(t => t.r === cur.r + dir[1]).sort((a, b) => Math.abs(a.x - cur.x) - Math.abs(b.x - cur.x));
+    if (row.length) kbSelect(row[0]);
+    return;
+  }
+  if (e.repeat || !mine) return;                                          // basılı tutunca art arda hamle yapmasın
+  if (S.phase === 'draw' && act < 3) {
+    if (act === 1 ? !S.deck.length : !S.discards[3].length) return;
+    const had = new Set(me.map(t => t.id)); if (act === 1) humanDrawDeck(); else humanTakeDiscard();
+    const t = S && S.hands[0].find(x => !had.has(x.id)); if (t) kbSelect(t);   // çekilen taş seçili gelir
+  } else if (S.phase === 'discard' && act === 3 && cur) humanDiscard(me.indexOf(cur));
+  else if (S.phase === 'discard' && act === 4) { const w = cur ? me.indexOf(cur) : Okey.findWin(me, S.okey); if (w >= 0) humanFinish(w); }
 });
 // ---- oyun adı: tıklayınca düzenlenir ----
 function showTitle() {

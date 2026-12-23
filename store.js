@@ -33,12 +33,29 @@ const Store = (() => {
   const setCurrent = id => (id ? area.set({ current: id }) : area.remove('current'));
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-  const ADJ = ['Mavi', 'Kızıl', 'Sessiz', 'Cesur', 'Altın', 'Gece', 'Şanslı', 'Hızlı', 'Gizemli', 'Neşeli', 'Yıldızlı', 'Rüzgarlı', 'Gümüş', 'Yaban', 'Usta', 'Sakin'];
-  const NOUN = ['Kartal', 'Çınar', 'Lale', 'Deniz', 'Kaplan', 'Ay', 'Yıldız', 'Nehir', 'Şimşek', 'Martı', 'Tilki', 'Dağ', 'Pusula', 'Fener', 'Kervan', 'Bulut'];
+  // Maça verilen ad, maç açılırken seçili dilde (eski kayıtların adı değişmez). fr/de/it: sıfat ile ad uyuşsun diye adların hepsi eril.
+  const WORDS = {
+    tr: [['Mavi', 'Kızıl', 'Sessiz', 'Cesur', 'Altın', 'Gece', 'Şanslı', 'Hızlı', 'Gizemli', 'Neşeli', 'Yıldızlı', 'Rüzgarlı', 'Gümüş', 'Yaban', 'Usta', 'Sakin'],
+      ['Kartal', 'Çınar', 'Lale', 'Deniz', 'Kaplan', 'Ay', 'Yıldız', 'Nehir', 'Şimşek', 'Martı', 'Tilki', 'Dağ', 'Pusula', 'Fener', 'Kervan', 'Bulut']],
+    en: [['Blue', 'Crimson', 'Silent', 'Brave', 'Golden', 'Midnight', 'Lucky', 'Swift', 'Mystic', 'Merry', 'Starry', 'Windy', 'Silver', 'Wild', 'Clever', 'Calm'],
+      ['Eagle', 'Maple', 'Tulip', 'Ocean', 'Tiger', 'Moon', 'Star', 'River', 'Thunder', 'Seagull', 'Fox', 'Mountain', 'Compass', 'Lantern', 'Caravan', 'Cloud']],
+    fr: [['Bleu', 'Rouge', 'Discret', 'Vaillant', 'Doré', 'Nocturne', 'Chanceux', 'Rapide', 'Secret', 'Joyeux', 'Étoilé', 'Venteux', 'Argenté', 'Sauvage', 'Rusé', 'Calme'],
+      ['Aigle', 'Érable', 'Jardin', 'Océan', 'Tigre', 'Soleil', 'Ruisseau', 'Fleuve', 'Éclair', 'Goéland', 'Renard', 'Sommet', 'Phare', 'Compas', 'Voyageur', 'Nuage']],
+    de: [['Blauer', 'Roter', 'Stiller', 'Mutiger', 'Goldener', 'Nächtlicher', 'Kühner', 'Schneller', 'Geheimer', 'Fröhlicher', 'Funkelnder', 'Windiger', 'Silberner', 'Wilder', 'Kluger', 'Ruhiger'],
+      ['Adler', 'Ahorn', 'Garten', 'Ozean', 'Tiger', 'Mond', 'Stern', 'Fluss', 'Blitz', 'Falke', 'Fuchs', 'Berg', 'Kompass', 'Leuchtturm', 'Wanderer', 'Nebel']],
+    it: [['Blu', 'Rosso', 'Silenzioso', 'Coraggioso', 'Dorato', 'Notturno', 'Fortunato', 'Veloce', 'Misterioso', 'Allegro', 'Stellato', 'Ventoso', 'Argentato', 'Selvaggio', 'Astuto', 'Calmo'],
+      ['Falco', 'Acero', 'Giardino', 'Oceano', 'Lupo', 'Sole', 'Lago', 'Fiume', 'Fulmine', 'Gabbiano', 'Delfino', 'Monte', 'Faro', 'Vento', 'Viandante', 'Tramonto']],
+    zh: [['蓝色', '红色', '安静', '勇敢', '金色', '午夜', '幸运', '飞快', '神秘', '快乐', '星光', '清风', '银色', '野性', '聪明', '平静'],
+      ['雄鹰', '枫树', '郁金香', '大海', '老虎', '月亮', '星星', '河流', '闪电', '海鸥', '狐狸', '高山', '罗盘', '灯笼', '商队', '云朵']],
+    ja: [['青い', '赤い', '静かな', '勇敢な', '金色の', '真夜中の', '幸運な', '素早い', '不思議な', '陽気な', '星空の', '風の', '銀色の', '野生の', '賢い', '穏やかな'],
+      ['ワシ', 'カエデ', 'チューリップ', '海', 'トラ', '月', '星', '川', '稲妻', 'カモメ', 'キツネ', '山', '羅針盤', '灯台', '旅人', '雲']],
+  };
   function randomName(taken = []) {
+    const lang = typeof I18N !== 'undefined' && WORDS[I18N.lang()] ? I18N.lang() : 'tr', [ADJ, NOUN] = WORDS[lang];
     const pick = a => a[Math.floor(Math.random() * a.length)];
-    for (let i = 0; i < 20; i++) { const n = `${pick(ADJ)} ${pick(NOUN)}`; if (!taken.includes(n)) return n; }
-    let n = `${pick(ADJ)} ${pick(NOUN)}`, k = 2; while (taken.includes(`${n} ${k}`)) k++; return `${n} ${k}`;
+    const make = () => lang === 'fr' || lang === 'it' ? `${pick(NOUN)} ${pick(ADJ).toLowerCase()}` : pick(ADJ) + (lang === 'zh' || lang === 'ja' ? '' : ' ') + pick(NOUN);
+    for (let i = 0; i < 20; i++) { const n = make(); if (!taken.includes(n)) return n; }
+    const n = make(); let k = 2; while (taken.includes(`${n} ${k}`)) k++; return `${n} ${k}`;
   }
 
   // Eski sürüm tek kaydı "okey" anahtarında tutuyordu; onu yeni kayıt biçimine taşı.

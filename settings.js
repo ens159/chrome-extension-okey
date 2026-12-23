@@ -76,13 +76,13 @@ async function renderStats() {
   const [H, M, lg] = await Promise.all([Store.history(), Store.matches(), League.load()]);
   M.sort((a, b) => a.t - b.t);
   if (!H.length && !M.length) { body.innerHTML = `<p class="stats-empty">${esc(t('s_empty'))}</p>`; return; }
-  const rk = League.rankOf(lg.lp), next = League.RANKS[rk + 1], hands = H.length, wins = H.filter(r => r.w === 0).length;
+  const rk = League.rankOf(lg.lp), next = League.RANKS[rk + 1], firsts = M.filter(r => r.place === 1).length;
   const sign = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n) + ' LP', last = M.slice(-10);
   const cols = last.map((r, i) => { const tip = [t('st_place', { n: r.place }), sign(r.lp), Game.levelName(r.lv)].join(' · ');
     return `<li class="p${r.place}${i < 2 ? ' e0' : i > last.length - 3 && i > 4 ? ' e1' : ''}" tabindex="0" aria-label="${esc(tip)}, ${esc(when(r.t))}"><i></i><b>${r.place}</b><span class="tip" aria-hidden="true">${esc(tip)}<small>${esc(when(r.t))}</small></span></li>`; }).join('');
   body.innerHTML = `<div class="sx-rank">${League.emblem(rk)}<div><small>${esc(League.leagueName(rk))}</small><b>${esc(League.rankName(rk))}</b>` +
-    `<span class="sx-bar"><i style="width:${(League.progress(lg.lp) * 100).toFixed(1)}%"></i></span><span class="sx-lp"><span>${lg.lp} LP</span><span>${next == null ? esc(t('max_rank')) : next}</span></span></div></div>` +
-    `<div class="sx-kpi"><div><b>${M.length}</b><small>${esc(t('s_matches'))}</small></div><div><b>${M.filter(r => r.place === 1).length}</b><small>${esc(t('s_firsts'))}</small></div><div><b>${hands ? pctFmt(wins / hands) : '–'}</b><small>${esc(t('s_winrate'))}</small></div></div>` +
+    `<span class="sx-bar"><i style="width:${(League.progress(lg.lp) * 100).toFixed(1)}%"></i></span><span class="sx-lp"><span>${League.RANKS[rk]}</span><b>${lg.lp} LP</b><span>${next == null ? esc(t('max_rank')) : next}</span></span></div></div>` +
+    `<div class="sx-kpi"><div><b>${M.length}</b><small>${esc(t('s_matches'))}</small></div><div><b>${firsts}</b><small>${esc(t('s_firsts'))}</small></div><div><b>${M.length ? pctFmt(firsts / M.length) : '–'}</b><small>${esc(t('s_winrate'))}</small></div></div>` +
     (cols ? `<h3>${esc(t('s_recent_m'))}</h3><ul class="sx-cols">${cols}</ul>` : '');   // sıfırla düğmesi yok: istatistikler silinmez
 }
 function openStats() { close(); renderStats(); $('stats').hidden = false; }
@@ -105,7 +105,25 @@ function page(name) {                                                     // oda
   const f = name ? p.querySelector(`.pv-sub[data-page="${name}"] .pv-back`) : from && p.querySelector(`.menu-item[data-page="${from}"]`);
   if (f) f.focus({ preventScroll: true });
 }
-const behind = on => ['top-bar', 'table', 'rack', 'music-pop'].forEach(id => { $(id).inert = on; });   // menü açıkken Tab arkadaki masaya kaçmasın
+// Pencere açıkken klavye odağı arkadaki masaya kaçmasın: en üstteki pencerenin dışında kalan her şey "inert" olur,
+// odak pencereye geçer, kapanınca geldiği düğmeye döner. Sıra: üstteki önce.
+let menuOn = false, topBox = null, cameFrom = null;
+const behind = on => { menuOn = on; modalSync(); };
+function modalSync() {
+  const shown = id => !$(id).hidden, road = document.querySelector('.ladder-wrap');
+  const box = road || ['lang-first', 'level-pick', 'stats'].filter(shown).map($)[0] || (menuOn ? $('settings') : shown('result') ? $('result') : null);
+  ['top-bar', 'table', 'rack', 'music-pop', 'settings', 'stats', 'level-pick', 'lang-first', 'result'].forEach(id => { $(id).inert = !!box && $(id) !== box; });
+  if (box === topBox) return;
+  if (!topBox) cameFrom = document.activeElement;
+  topBox = box;
+  if (!box) { if (cameFrom && cameFrom !== document.body && cameFrom.isConnected && document.activeElement === document.body) cameFrom.focus({ preventScroll: true }); cameFrom = null; return; }
+  if (box !== $('settings') && !box.contains(document.activeElement)) { const c = box.querySelector('.card') || box; c.tabIndex = -1; c.focus({ preventScroll: true }); }
+}
+{
+  const mo = new MutationObserver(modalSync);
+  ['stats', 'level-pick', 'lang-first', 'result'].forEach(id => mo.observe($(id), { attributes: true, attributeFilter: ['hidden'] }));
+  mo.observe(document.body, { childList: true });                         // Mahalle Yolu gövdeye eklenir
+}
 document.querySelectorAll('#settings .menu-item[data-page]').forEach(b => b.onclick = () => page(b.dataset.page));
 document.querySelectorAll('#settings .pv-back').forEach(b => b.onclick = () => page(null));
 // ana ekrandaki özet: "Klasik · Türkçe"
