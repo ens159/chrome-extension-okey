@@ -1,0 +1,64 @@
+/* =====================================================================
+   SAMİMİ: skin.css'in üstüne oturan ince katman. Yerleşimi, desenleri ve hareketleri değiştirmez.
+   Geri almak için game.html'deki samimi.css bağlantısını silmek yeter.
+   Krem kağıt, sıcak çuha, bal rengi ahşap, dolgun köşeler; basınca içeri giden hap düğmeler.
+   Renkler :not([data-season]) ile sınırlı: özel günler kendi rengini korur, yalnız biçimleri alır.
+   ===================================================================== */
+:root { --r-s: 11px; --r-m: 16px; --r-l: 22px; --lift: 0 3px 0 var(--paper-edge), 0 8px 16px rgba(20, 12, 6, 0.32); --tray: rgba(8, 26, 20, 0.2); --tray-in: rgba(4, 18, 14, 0.26); }
+:root:not([data-season]) {
+  --paper: #f6eedd; --paper-edge: #c9b48d; --ink: #33291f; --ink-2: #66584a; --knob: #fffaf0;
+  --soft: rgba(92, 66, 34, 0.085); --track: rgba(92, 66, 34, 0.17);
+  --frame: #3f2a1e; --frame-hi: #4d3527; --bg: #2a6650; --bg2: #1a4637; --brass: #c9a868; --turn: #ffdca6; --c0: #8a5807;
+  --accent: #e0ad55; --accent-edge: #a87a32; --rk-hi: #b5835a; --rk: #9a6a45; --rk-lo: #7c5234; --rk-ledge: #553520;
+  --tile-grad: linear-gradient(180deg, #fbf5e8 0%, #f4ecdb 60%, #e9dec8 100%);
+}
+:root:not([data-season])[data-theme="night"] {
+  --paper: #383d4b; --paper-edge: #1e222d; --ink: #ebe4d4; --ink-2: #c9c3b6; --knob: #5a6072;
+  --soft: rgba(255, 240, 214, 0.075); --track: rgba(255, 240, 214, 0.18);
+  --frame: #261e1a; --frame-hi: #322823; --bg: #2b3a4d; --bg2: #171f2b; --brass: #8d8468; --turn: #f0b985; --c0: #754907;
+  --accent: #d6a95f; --accent-edge: #8f6c36; --rk-hi: #86674e; --rk: #6f533f; --rk-lo: #574030; --rk-ledge: #35271d;
+  --tile-grad: linear-gradient(180deg, #e2dac9 0%, #d9d0bf 60%, #cdc2ae 100%);
+}
+:root:not([data-season])[data-theme="light"] {
+  --paper: #fbf5e8; --paper-edge: #c3bd9d; --ink: #333a2f; --ink-2: #586152; --turn: #7a2e0b; --turn-ink: #fff4e6;
+  --frame: #8a6a4c; --frame-hi: #9c7b5b; --bg: #c9d8bd; --bg2: #a9bf9f; --brass: #efe0b6; --muted: #37473a;
+  --rk-hi: #cfa87c; --rk: #b98f64; --rk-lo: #9c754d; --rk-ledge: #745437;
+  --tile-grad: linear-gradient(180deg, #fdf8ed 0%, #f6efe0 60%, #ebe1cd 100%); --tray: rgba(52, 84, 50, 0.13); --tray-in: rgba(40, 70, 40, 0.18);
+}
+:root:not([data-season])[data-theme="oak"] {
+  --paper: #f5eddc; --paper-edge: #bfb08f; --ink: #2f3a45; --ink-2: #525d67; --turn: #ffe2bd;
+  --frame: #6d4d32; --frame-hi: #7f5d40; --bg: #376786; --bg2: #21455c; --brass: #d3bb83;
+  --rk-hi: #d3ac7b; --rk: #bd9361; --rk-lo: #a0774a; --rk-ledge: #715230; --tray: rgba(8, 26, 40, 0.2); --tray-in: rgba(4, 18, 30, 0.26);
+}
+
+/* ---- masa ---- */
+:root #table, :root[data-theme] #table { border-radius: 18px; }
+:root:not([data-season]):not([data-gfx="low"]) #table { background: var(--noise), radial-gradient(58% 68% at 50% 44%, color-mix(in srgb, var(--bg) 88%, #ffe6a8) 0%, var(--bg) 48%, var(--bg2) 128%); }
+/* deste ve gösterge çuhaya oturan yumuşak bir tepside durur */
+#center .felt::before { border: 0; border-radius: 26px; opacity: 1; background: var(--tray); box-shadow: inset 0 2px 8px var(--tray-in), 0 1px 0 rgba(255, 255, 255, 0.07); }
+#center .felt > * { position: relative; }
+.dz, :root[data-theme] .dz { border-radius: 12px; }
+#top-bar, :root[data-theme] #top-bar { border-radius: 16px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), var(--lift); }
+:root[data-theme="night"] #top-bar { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), var(--lift); }
+:root .plate b, :root .seat.turn .plate b { border-radius: 999px; padding: 0 12px; }
+:root .btn.tool:not(.icon):not(.primary):not(.small):not(.ghost-dark), :root .btn.tool:not(.icon):not(.primary):not(.small):not(.ghost-dark):hover { border-radius: 999px; padding: 0 15px 0 11px; }
+:root .btn.tool:not(.icon):not(.primary):not(.small):not(.ghost-dark):active { transform: translateY(2px) scale(.96); }
+#rack, :root[data-theme="oak"] #rack { border-radius: 14px 14px 9px 9px; } .rr, :root[data-theme="oak"] .rr { border-radius: 7px; }
+
+/* ---- düğmeler ---- */
+.btn.primary, .btn.primary:hover, :root[data-gfx="low"] .btn.primary { border-radius: 999px; }
+.btn.primary:active { transform: translateY(3px) scale(.98); }
+:root .card .btn:not(.icon):not(.primary):not(.small):not(.ghost-dark), :root .card .btn:not(.icon):not(.primary):not(.small):not(.ghost-dark):hover { border-radius: 999px; }
+.sq, .panel .drawer-x, .panel .drawer-x:hover, .stats-x, .stats-x:hover, #sound-btn, #sound-btn:hover { border-radius: 50% !important; }
+.trk-act button, .lang-grid button, .lang-btn, .howto-pill { border-radius: 999px; } .lang-btn { padding-inline: 16px; }
+
+/* ---- kartlar, menü, listeler ---- */
+.card, :root[data-theme] .card { border-radius: 26px; }
+.levels button, .levels > button.sel, .levels > .glass { border-radius: 18px; }
+.lens, .seg { border-radius: 999px; } .lens button, .seg button, .lens > .glass, .seg > .glass { border-radius: 999px; }
+.seg[data-key="theme"] { border-radius: 18px; } .seg[data-key="theme"] button, .seg[data-key="theme"] > .glass { border-radius: 14px; } .seg[data-key="theme"] button::before { border-radius: 9px; }
+.menu-card, .lp-box, .save, .save.cur, .save:hover { border-radius: 18px; } .st-row { border-radius: 14px; } #trk-list > .glass, #trk-list button { border-radius: 12px; }
+.vol input::-webkit-slider-thumb { border-radius: 50%; }
+/* ayarlardaki örnekler masanın yeni renkleri */
+.seg[data-key="theme"] [data-v="classic"] { --f: #2a6650; --w: #9a6a45; } .seg[data-key="theme"] [data-v="night"] { --f: #2b3a4d; --w: #6f533f; }
+.seg[data-key="theme"] [data-v="light"] { --f: #c9d8bd; --w: #b98f64; } .seg[data-key="theme"] [data-v="oak"] { --f: #376786; --w: #bd9361; }
