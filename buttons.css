@@ -1,0 +1,78 @@
+/* =====================================================================
+   DÜĞMELER: oyundaki bütün düğmelerin tek kaynağı. Fikir okey taşı: altında kalınlığı olan parça, basınca o kadar çöker.
+   Geri almak için game.html'deki buttons.css bağlantısını silmek yeter.
+
+   Tür         Nerede                                             Görünüş
+   ANA         ekranın tek asıl işi (Yeni Maç, Başla, Devam)      bal rengi, kalınlıklı
+   İKİNCİL     yardımcı işler (Seri Diz, Rastgele çal, dil)       krem, kalınlıklı
+   SESSİZ      vazgeç, geç, nasıl oynanır, üst çubuk              zemini yok; üstüne gelince belirir
+   YUVARLAK    yalnız simge (kapat, geri, ses, ok)                daire, kalınlıksız
+   Boylar: küçük 34 (masa) · orta 40 (menü, panel) · büyük 46 (kartın ana düğmesi)
+   Renkler temadan ve özel günden gelir; burada sabit renk yalnız silme onayıdır.
+   :is(..., #_) yalnız önceliği yükseltir: eski dağınık kurallar bunları ezemez.
+   ===================================================================== */
+:root { --b-d: 3px; --b-s: 34px; --b-m: 40px; --b-l: 46px; --b-t: .12s cubic-bezier(.3, .7, .4, 1); }
+
+/* ---- kalınlıklı gövde: ana + ikincil ---- */
+:root:root :is(.btn.primary, .btn.tool:not(.icon), .res-btns .btn, .trk-act button, .lang-btn, .lang-grid button, #_) {
+  --b-bg: var(--knob); --b-edge: var(--paper-edge); --b-ink: var(--ink);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box;
+  height: var(--b-m); min-height: 0; padding: 0 18px; border: 0; border-radius: 999px;
+  font: 800 15px/1 var(--ui); letter-spacing: 0; white-space: nowrap; text-shadow: none; cursor: pointer;
+  color: var(--b-ink); background: var(--b-bg); filter: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, var(--b-hi, .5)), 0 var(--b-d) 0 var(--b-edge);
+}
+:root:root :is(.btn.primary, .btn.tool:not(.icon), .res-btns .btn, .trk-act button, .lang-btn, .lang-grid button, #_):not(.ru-btn, [hidden]) { transition: transform var(--b-t), box-shadow var(--b-t), background-color .15s; }
+:root:root :is(.btn.primary, .btn.tool:not(.icon), .res-btns .btn, .trk-act button, .lang-btn, .lang-grid button, #_):not(.ru-btn):hover { transform: translateY(-1px); background: color-mix(in srgb, var(--b-bg) 90%, #fff); box-shadow: inset 0 1px 0 rgba(255, 255, 255, var(--b-hi, .5)), 0 calc(var(--b-d) + 1px) 0 var(--b-edge); }
+:root:root :is(.btn.primary, .btn.tool:not(.icon), .res-btns .btn, .trk-act button, .lang-btn, .lang-grid button, #_):not(.ru-btn):active { transform: translateY(var(--b-d)); background: color-mix(in srgb, var(--b-bg) 95%, #000); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0), 0 0 0 var(--b-edge); transition-duration: .04s; }
+:root:root :is(.btn.primary, .btn.tool, .res-btns .btn, .trk-act button, .lang-btn, .lang-grid button, #_)[hidden] { display: none; }
+:root[data-theme="night"] { --b-hi: .1; }
+
+/* ANA */
+:root:root :is(.btn.primary, .res-btns .btn.primary, #_) { --b-bg: var(--accent); --b-edge: var(--accent-edge); --b-ink: var(--accent-ink); --b-hi: .32; padding: 0 22px; }
+:root:root :is(#level-start, .res-btns .btn, .ru-btn, #_) { height: var(--b-l); font-size: 16px !important; }
+:root:root :is(#card-play, #end-play, #anim-play) { flex: none; padding: 0 16px; font-size: 13.5px; }
+/* İKİNCİL: masadakiler küçük boy ve masanın kağıdından */
+:root:root :is(.btn.tool:not(.icon), #_) { --b-bg: var(--paper); height: var(--b-s); padding: 0 15px 0 11px; font-size: 13.5px; }
+:root:root :is(.trk-act button, .lang-btn, .lang-grid button, #_) { font-size: 13.5px; font-weight: 700; }
+:root:root .trk-act { margin: 8px 0; } :root:root :is(.trk-act button, #_) { padding: 0 8px; }
+:root:root :is(.lang-btn, #_) { width: 100%; justify-content: space-between; padding: 0 14px 0 17px; }
+:root:root .lang-grid { gap: 11px 9px; } :root:root :is(.lang-grid button, #_) { padding: 0 12px; }
+/* seçili ikincil: basılı kalmış gibi durur, çevresi bal rengi */
+:root:root :is(.trk-act button.sel, .lang-grid button.sel, #_), :root:root :is(.trk-act button.sel, .lang-grid button.sel, #_):hover { box-shadow: 0 0 0 2px var(--accent), 0 var(--b-d) 0 2px var(--accent-edge); }
+
+/* ---- SESSİZ ---- */
+:root:root :is(.card .btn.ghost-dark, .tut-skip, .howto-pill, #_) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: var(--b-m); min-height: 0; padding: 0 16px; border: 0; border-radius: 999px;
+  font: 700 13.5px/1 var(--ui); color: var(--ink-2); background: none; box-shadow: none; opacity: 1; cursor: pointer; transition: background-color .15s, color .15s, transform var(--b-t);
+}
+:root:root :is(.card .btn.ghost-dark, .tut-skip, .howto-pill, #_)[hidden] { display: none; }
+:root:root .tut-skip { margin-left: -16px; }
+:root:root :is(.card .btn.ghost-dark, .tut-skip, .howto-pill, #_):hover { color: var(--ink); background: var(--soft); }
+:root:root :is(.card .btn.ghost-dark, .tut-skip, .howto-pill, #_):active { background: var(--track); transform: scale(.97); }
+/* üst çubuk: hep aynı 36'lık yuva */
+:root:root #top-bar :is(.btn.icon, #gear) { border-radius: 999px; transition: background-color .15s, color .15s; }
+:root:root #top-bar :is(.btn.icon, #gear):hover { background: var(--soft); } :root:root #top-bar :is(.btn.icon, #gear):is(:active, .on, [aria-expanded="true"]) { background: var(--track); }
+:root:root #top-bar #gear { padding: 0 12px 0 10px; }
+#top-bar .nav-hl { border-radius: 999px; }
+
+/* ---- YUVARLAK ---- */
+:root:root :is(.sq, .panel .drawer-x, .stats-x, #sound-btn, #_) { width: var(--b-m) !important; height: var(--b-m) !important; border-radius: 50% !important; color: var(--ink); background: var(--soft); transition: background-color .15s, transform var(--b-t); }
+:root:root :is(.sq, .panel .drawer-x, .stats-x, #sound-btn, #_):hover { background: var(--track); }
+:root:root :is(.sq, .panel .drawer-x, .stats-x, #sound-btn, #_):active { transform: scale(.93); }
+:root:root :is(.sq, .stats-x, .drawer-x):active svg { transform: none; }
+:root:root #sound-btn { width: 36px !important; height: 36px !important; }
+
+/* ---- seçenekler (bölmeli düğme, zorluk): yükselen parça aynı kalınlığı taşır ---- */
+.lens > .glass, .seg > .glass, #trk-list > .glass { box-shadow: 0 2px 0 var(--paper-edge); }
+.levels > .glass { box-shadow: inset 0 0 0 2.5px var(--accent), 0 var(--b-d) 0 var(--accent-edge); }
+.levels button { transition: transform var(--b-t); } .levels button:active { transform: scale(.98); }
+
+/* silme onayı: tek kırmızı */
+:root:root .sv-del.confirm { color: #fff4e6; background: #a3443a; } :root:root .sv-del.confirm:hover { background: #b24e43; }
+
+/* ---- ortak durumlar ---- */
+:root:root :is(.btn, .sq, .trk-act button, .lang-btn, .lang-grid button, .stats-x, .tut-skip, .howto-pill, .menu-item, .menu-card.rank, #_):focus-visible { outline: 3px solid var(--turn); outline-offset: 3px; }
+:root:root :is(.card, .panel, .pop, #tut-card) :is(button, select):focus-visible { outline-color: var(--accent-text); }
+:root:root :is(.btn, .sq, #_):not(.ru-btn):disabled { opacity: .4; cursor: default; transform: none; }
+@media (prefers-reduced-motion: reduce) { :root:root :is(.btn, .sq, .trk-act button, .lang-btn, .lang-grid button, #_):is(:hover, :active) { transform: none; } }
