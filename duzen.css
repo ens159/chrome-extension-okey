@@ -1,0 +1,63 @@
+/* =====================================================================
+   DÜZEN: tek söz "kalınlığı olan şeye basılır". Kalın alt kenar yalnız düğmelerde, taşlarda ve üst çubukta;
+   kağıt yüzeyler (kart, panel, isimlik, balon) yumuşak gölgeyle havada durur.
+   Gruplar kutu ve çizgiyle değil boşluk ve ortak sol kenarla ayrılır.
+   Yazı ölçeği: 12 · 13.5 · 15 · 20 · 28. Hareket: küçük .15s, panel .2s, kart .3s, çekmece .42s; kapanış daha kısa.
+   Geri almak için game.html'deki duzen.css bağlantısını silmek yeter.
+   ===================================================================== */
+:root {
+  --float: 0 1px 2px rgba(24, 14, 6, .22), 0 8px 18px rgba(24, 14, 6, .2), 0 22px 48px rgba(24, 14, 6, .26);
+  --near: 0 1px 2px rgba(24, 14, 6, .26), 0 3px 8px rgba(24, 14, 6, .2);
+  --soft-out: cubic-bezier(.2, 0, 0, 1);
+}
+
+/* ---- yüzeyler ---- */
+:root:root :is(.card, .pop, #tut-card, #_) { box-shadow: var(--float); }
+:root:root :is(.plate b, .bubble, #_) { box-shadow: var(--near); }
+:root:root :is(.lens > .glass, .seg > .glass, #trk-list > .glass, .save.cur, #_) { box-shadow: 0 1px 2px rgba(24, 14, 6, .2), 0 2px 6px rgba(24, 14, 6, .1); }
+:root:root :is(.levels > .glass, #_) { box-shadow: inset 0 0 0 2.5px var(--accent), 0 2px 8px rgba(24, 14, 6, .12); }
+@media (forced-colors: active) { .card, .pop, #tut-card, .plate b, .bubble { border: 1px solid CanvasText; } }
+:is(.panel, .pv, #saves, #trk-list, .card, .lang-list) { overscroll-behavior: contain; }
+
+/* ---- masanın ortası: tepsi desteyi ve göstergeyi sarar, ikisi masanın odağıdır ---- */
+:root:root #center .t { --tw: 62px; --th: 86px; }
+:root:root #center .felt { gap: 34px; padding: 15px 46px 8px; }
+:root:root #center .felt::before { inset: 0 calc(50% - 142px); border-radius: 24px; }
+:root:root #center .felt .pile .label { margin-top: 9px; font-size: 13.5px; }
+
+/* ---- yazı ölçeği ---- */
+:root:root :is(.card-title, .pv-head h2, .tut-title, .rd-head h2, #_) { font-size: 20px; line-height: 1.25; letter-spacing: -.01em; text-wrap: balance; }
+:root:root :is(.lp-hint, .tut-body, #_) { text-wrap: pretty; line-height: 1.5; }
+.nv-t, #top-bar, .plate .pts, .st-pts, .mc-pts, .mi-badge, .sx-kpi, .sx-cols, .pile { font-variant-numeric: tabular-nums; }
+
+/* ---- yeni maç: her şey aynı sol kenarda; iki soru aynı düzeyde ---- */
+:root:root .pick-card { text-align: start; }
+:root:root .pick-card :is(.card-title, .card-sub, .lp-hint, #_) { text-align: start; margin-inline: 2px; }
+:root:root .pick-card :is(.card-sub, #_) { font: 700 13.5px/1.3 var(--ui); color: var(--ink-2); opacity: 1; }
+:root:root .pick-card :is(.card-sub.len-title, #_) { margin-top: 18px; margin-bottom: 8px; }
+:root:root .pick-card :is(.lp-hint, #_) { max-width: none; margin-top: 12px; margin-bottom: 16px; font-size: 13.5px; }
+
+/* ---- menü: rütbe kağıdın üstünde açık durur, tek kutu süren maçtır; çizgi yok ---- */
+:root:root :is(.menu-card.rank, #_) { min-height: 92px; padding: 8px 4px; border-radius: 16px; background: none; }
+:root:root :is(.menu-card.rank:hover, #_) { background: var(--soft); }
+:root:root .menu-card.rank .mc-em { transform: scale(1.18); }
+:root:root .menu-card.rank .mc-body b { font-size: 20px; letter-spacing: -.01em; }
+:root:root .menu-list .menu-item + .menu-item::before { content: none; }
+:root:root .menu-list { margin-top: 4px; }
+
+/* ---- istatistik: sayılar ortak sol kenarda, araları boşluk ---- */
+:root:root .sx-kpi { margin: 22px 0 24px; gap: 16px; }
+:root:root .sx-kpi > div { align-items: flex-start; border: 0; }
+:root:root .sx-kpi b { font-size: 28px; }
+:root:root .sx-rank b:not(.sx-lp b) { font-size: 20px; letter-spacing: -.01em; }
+:root:root .sx-cols b { border-top: 0; }
+
+/* ---- hareket: tek süre ailesi ---- */
+:root:root .overlay.modal > .card { animation-duration: .3s; animation-timing-function: var(--soft-out); }
+@keyframes card-in { from { opacity: 0; transform: translateY(12px) scale(.985); } }
+:root:root:root .scrim.open .panel { transition: transform .42s cubic-bezier(.16, .84, .28, 1); }
+:root:root .pop { transform-origin: calc(100% - 20px) 0; animation: pop-from .2s var(--soft-out); }
+@keyframes pop-from { from { opacity: 0; transform: translateY(-8px) scale(.97); } }
+:root:root :is(.sq, .panel .drawer-x, .stats-x, #sound-btn, .card .btn.ghost-dark, .tut-skip, .howto-pill, #_):active { transform: scale(.96); }
+:root[data-gfx="low"] .pop { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { :root:root:root .scrim.open .panel { transition: none; } :root:root .pop, :root:root .overlay.modal > .card { animation: none; } }
