@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><title>Okey</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="skin.css"><link rel="stylesheet" href="emotes.css"><link rel="stylesheet" href="scenes-days.css"><link rel="stylesheet" href="greet.css"><link rel="stylesheet" href="samimi.css"><link rel="stylesheet" href="buttons.css"><link rel="stylesheet" href="duzen.css"></head>
+<html lang="tr"><head><meta charset="utf-8"><title>Okey</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="skin.css"><link rel="stylesheet" href="emotes.css"><link rel="stylesheet" href="scenes-days.css"><link rel="stylesheet" href="greet.css"><link rel="stylesheet" href="samimi.css"><link rel="stylesheet" href="buttons.css"><link rel="stylesheet" href="duzen.css"><link rel="stylesheet" href="isik.css"></head>
 <body>
 <header id="top-bar">
   <i class="nav-hl" aria-hidden="true"></i>
@@ -26,7 +26,7 @@
   <label class="vol"><span data-i18n="vol_music">Müzik</span><input type="range" id="vol-music" min="0" max="100" step="1"></label>
   <label class="vol"><span data-i18n="vol_sfx">Efektler</span><input type="range" id="vol-sfx" min="0" max="100" step="1"></label>
 </div>
-<main id="table">
+<main id="table"><i id="lamp" aria-hidden="true"></i>
   <div id="d2" class="dz"></div><div id="top" class="seat"></div><div id="d1" class="dz"></div>
   <div id="left" class="seat v"></div><div id="center"></div><div id="right" class="seat v"></div>
   <div id="d3" class="dz"></div><div id="bottom-mid"><div id="hint"></div><div class="tools"><div id="my-score" class="score-pill" hidden><span data-i18n="your_pts">Puanın</span><b></b></div><button class="btn tool" data-arrange="run" data-i18n-title="arr_run_tip" title="Seri ve perleri yan yana diz"><span class="mini"><i style="color:var(--c3)">3</i><i style="color:var(--c3)">4</i><i style="color:var(--c3)">5</i></span><span data-i18n="arr_run">Seri Diz</span></button><button class="btn tool" data-arrange="pair" data-i18n-title="arr_pair_tip" title="Aynı taşları çift çift diz"><span class="mini"><i style="color:var(--c1)">7</i><i style="color:var(--c1)">7</i></span><span data-i18n="arr_pair">Çift Diz</span></button><button class="btn tool undo" id="undo-arr" hidden data-i18n-title="undo_tip" title="Son dizmeyi geri al (Ctrl+Z)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="sr" data-i18n="undo">Geri Al</span></button></div></div><div id="d0" class="dz mine"></div>

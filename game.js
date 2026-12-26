@@ -626,6 +626,10 @@ function animateRack(change) {
 let undoPos = null;
 // ---- tamamlanan grup: per, seri ya da çift oluşunca taşları kısa bir parıltıyla belli olur (yalnız yeni oluşanlar) ----
 const readyGroups = () => rackGroups(S.hands[0]).filter(g => Okey.isGroup(g, S.okey));
+const markedGroups = () => {                                              // ıstakada işaretlenenler: perler; çifte gidildiği belliyse (4+) çiftler de
+  const all = rackGroups(S.hands[0]), run = all.filter(g => Okey.isGroup(g, S.okey)), two = all.filter(g => g.length === 2 && Okey.isPairs(g, S.okey));
+  return two.length >= 4 ? run.concat(two) : run;
+};
 const groupKey = g => g.map(t => t.id).sort((a, b) => a - b).join();
 const groupKeys = () => new Set(readyGroups().map(groupKey));
 function cheerGroups(had, delay = 0) {
@@ -745,12 +749,12 @@ function render() {
   }
   const fin = S.center && S.center[0];
   // Desteden kalan taşa göre yığın yüksekliği
-  const layers = Math.min(3, Math.ceil(S.deck.length / 18)) - 1;          // en çok 3 kat, kısa yığın
-  let under = ''; for (let k = layers; k >= 1; k--) under += `<div class="t back" style="transform:translate(${k * 0.8}px, ${-k * 1.6}px)"></div>`;
+  const layers = Math.min(5, Math.ceil(S.deck.length / 10)) - 1;          // her 10 taşta bir kat: azaldığı gözle görülür
+  let under = ''; for (let k = layers; k >= 1; k--) under += `<div class="t back" style="transform:translate(${k * 0.8}px, ${-k * 2.6}px)"></div>`;
   // bitiş efekti oynarken orta alan yeniden çizilmez (çizilirse çarpma animasyonu baştan başlar)
   if (!(Date.now() < resultHold && document.querySelector('#center .pile.fin.slam'))) $('center').innerHTML =
     `<div class="felt"${S.over ? '' : ` data-turn="${S.turn}"`}><i class="edge e0"></i><i class="edge e1"></i><i class="edge e2"></i><i class="edge e3"></i>` +
-      `<div class="pile"><div class="stack">${S.deck.length ? `${under}<div class="t back${canDraw ? ' glow' : ''}" id="deck"${canDraw ? ' data-k="deck" data-id="0"' : ''}></div><span class="count">${S.deck.length}</span>` : '<div class="dz"></div>'}</div><span class="label">${I18N.t('deck_label')}</span></div>` +
+      `<div class="pile"><div class="stack">${S.deck.length ? `${under}<div class="t back${canDraw ? ' glow' : ''}" id="deck"${canDraw ? ' data-k="deck" data-id="0"' : ''}></div><span class="count${S.deck.length <= 10 ? ' few' : ''}">${S.deck.length}</span>` : '<div class="dz"></div>'}</div><span class="label">${I18N.t('deck_label')}</span></div>` +
       `<div class="pile ind" title="${I18N.t('ind_tip')}">${tileHTML(S.ind)}<span class="label">${I18N.t('okey_label')}: <b style="color:var(--c${S.okey.c})">${S.okey.n}</b></span></div>` +
       (fin ? `<div class="pile fin${animFin ? ' slam' : ''}${Okey.isOk(fin, S.okey) ? ' okey' : ''}">${animFin ? '<i class="ring r1"></i><i class="ring r2"></i><i class="dust"></i>' : ''}${tileHTML(fin, '', animFin ? 'slam' : '', `--fx:${FIN[S.winner][0]}px;--fy:${FIN[S.winner][1]}px`)}<span class="label">${I18N.t('finish_label')}</span></div>` : '') +
     `</div>`;
@@ -759,10 +763,13 @@ function render() {
     $('d' + p).innerHTML = d ? tileHTML(d, can ? 'disc' : '', 'top ' + (can ? 'glow ' : '') + (anim === p ? 'fly' : ''), `--fx:${FLY[p][0]}px;--fy:${FLY[p][1]}px`) : '';
   }
   $('d0').classList.toggle('on', canDisc); $('center').classList.toggle('call', !!okWin);   // okeyle bitebilirken orta alan taşı çağırır
+  if (S.over) $('lamp').removeAttribute('data-turn'); else $('lamp').dataset.turn = S.turn;      // lamba sırası gelene kayar
+  for (let p = 0; p < 4; p++) $('d' + p).classList.toggle('many', S.discards[p].length > 1);
+  const ready = new Set(markedGroups().flat().map(t => t.id));
   let r = '';
   for (let row = 0; row < 2; row++) {
     r += `<div class="rr" data-r="${row}">`;
-    for (const t of me.filter(x => x.r === row)) r += (okWin && t === okWin ? `<div class="ok-aura" style="left:calc(var(--cw) * ${+t.x.toFixed(3)})"><b></b><i></i><i></i><i></i><i></i><em>OKEY</em></div>` : '') + tileHTML(t, 'rack', (t.id === wid || (tut && tut.step === 3 && t.id === tut.junk) ? 'win ' : '') + (okWin && t === okWin ? 'beat ' : ''), `left:calc(var(--cw) * ${+t.x.toFixed(3)})`);
+    for (const t of me.filter(x => x.r === row)) r += (okWin && t === okWin ? `<div class="ok-aura" style="left:calc(var(--cw) * ${+t.x.toFixed(3)})"><b></b><i></i><i></i><i></i><i></i><em>OKEY</em></div>` : '') + tileHTML(t, 'rack', (t.id === wid || (tut && tut.step === 3 && t.id === tut.junk) ? 'win ' : '') + (okWin && t === okWin ? 'beat ' : '') + (ready.has(t.id) ? 'grp ' : ''), `left:calc(var(--cw) * ${+t.x.toFixed(3)})`);
     r += '</div>';
   }
   // Istaka yalnız gerçekten değiştiyse yeniden çizilir: bot oynarken süren kayma kesilmez, basılı taşın tıklaması kaybolmaz
