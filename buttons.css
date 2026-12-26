@@ -26,6 +26,7 @@
 :root:root :is(.btn.primary, .btn.tool:not(.icon), .res-btns .btn, .trk-act button, .lang-btn, .lang-grid button, #_):not(.ru-btn):hover { transform: translateY(-1px); background: color-mix(in srgb, var(--b-bg) 90%, #fff); box-shadow: inset 0 1px 0 rgba(255, 255, 255, var(--b-hi, .5)), 0 calc(var(--b-d) + 1px) 0 var(--b-edge); }
 :root:root :is(.btn.primary, .btn.tool:not(.icon), .res-btns .btn, .trk-act button, .lang-btn, .lang-grid button, #_):not(.ru-btn):active { transform: translateY(var(--b-d)); background: color-mix(in srgb, var(--b-bg) 95%, #000); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0), 0 0 0 var(--b-edge); transition-duration: .04s; }
 :root:root :is(.btn.primary, .btn.tool, .res-btns .btn, .trk-act button, .lang-btn, .lang-grid button, #_)[hidden] { display: none; }
+:root:root[data-tools="off"] :is(.tools .btn.tool, #_) { display: none; }   /* Ayarlar > Diz düğmeleri: Gizle */
 :root[data-theme="night"] { --b-hi: .1; }
 
 /* ANA */
