@@ -52,6 +52,10 @@
 :root:root .sx-rank b:not(.sx-lp b) { font-size: 20px; letter-spacing: -.01em; }
 :root:root .sx-cols b { border-top: 0; }
 
+/* ---- tamamlanan per / seri: taşların üstünden bir kez geçen ışık ---- */
+#rack .t .shine { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 26%, transparent); animation: grp-shine .85s ease-out backwards; }
+@keyframes grp-shine { 0%, 100% { opacity: 0; } 22%, 45% { opacity: 1; } }
+
 /* ---- hareket: tek süre ailesi ---- */
 :root:root .overlay.modal > .card { animation-duration: .3s; animation-timing-function: var(--soft-out); }
 @keyframes card-in { from { opacity: 0; transform: translateY(12px) scale(.985); } }

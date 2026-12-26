@@ -41,6 +41,13 @@
 /* seçili ikincil: basılı kalmış gibi durur, çevresi bal rengi */
 :root:root :is(.trk-act button.sel, .lang-grid button.sel, #_), :root:root :is(.trk-act button.sel, .lang-grid button.sel, #_):hover { box-shadow: 0 0 0 2px var(--accent), 0 var(--b-d) 0 2px var(--accent-edge); }
 
+/* basınca düğme çöker; görünmeyen bu pay sayesinde kenarına basılan tıklama da kaybolmaz */
+:root:root :is(.btn.primary, .btn.tool:not(.icon), .res-btns .btn, .trk-act button, .lang-btn, .lang-grid button, #_):not(.ru-btn)::before { content: ""; position: absolute; inset: -5px 0; border-radius: inherit; }
+:root:root :is(.btn.primary, .btn.tool:not(.icon), .res-btns .btn, .trk-act button, .lang-btn, .lang-grid button):not(.ru-btn, .undo) { position: relative; }
+/* geri al: diz düğmelerinin yanında, akışın dışında durur; belirince onları kaydırmaz */
+.tools { position: relative; }
+:root:root :is(.btn.tool.undo, #_) { position: absolute; left: calc(100% + 10px); top: 0; width: var(--b-s); padding: 0; }
+
 /* ---- SESSİZ ---- */
 :root:root :is(.card .btn.ghost-dark, .tut-skip, .howto-pill, #_) {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: var(--b-m); min-height: 0; padding: 0 16px; border: 0; border-radius: 999px;
