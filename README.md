@@ -1,8 +1,4 @@
-<a href="https://github.com/ens159/chrome-extension-okey"><picture>
-<source media="(prefers-color-scheme: dark) and (max-width: 500px)" srcset="assets/readme/hero-dark-narrow.svg">
-<source media="(max-width: 500px)" srcset="assets/readme/hero-light-narrow.svg">
-<source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.svg">
-<img src="assets/readme/hero-light.svg" alt="Okey: classic Turkish Okey against three bots, in your Chrome toolbar" width="100%"></picture></a>
+<a href="https://github.com/ens159/chrome-extension-okey"><picture><source media="(prefers-color-scheme: dark) and (max-width: 500px)" srcset="assets/readme/hero-dark-narrow.svg"><source media="(max-width: 500px)" srcset="assets/readme/hero-light-narrow.svg"><source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.svg"><img src="assets/readme/hero-light.svg" alt="Okey: classic Turkish Okey against three bots, in your Chrome toolbar" width="100%"></picture></a>
 
 It opens with one click, saves as you play and works offline.
 
