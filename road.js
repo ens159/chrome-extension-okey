@@ -17,6 +17,7 @@ const RoadArt = (() => {
   const wall = (x, w) => { let s = R(x, BASE - 22, w, 24, '#cfbd9c', 2) + R(x, BASE - 26, w, 6, '#dfd0b2', 2); for (let i = 14; i < w - 12; i += 26) s += R(x + i, BASE - 14 + (i % 4) * 2, 13, 5, 'rgba(110,84,56,.16)', 2); return s; };
   const laundry = x => `<path d="M${x} ${BASE - 66}Q${x + 45} ${BASE - 54} ${x + 90} ${BASE - 66}" fill="none" stroke="#8a7a66" stroke-width="1.5"/>` + R(x - 2, BASE - 70, 4, 72, '#8a684a') + R(x + 88, BASE - 70, 4, 72, '#8a684a') +
     R(x + 14, BASE - 62, 16, 22, '#f3ead8', 2) + R(x + 36, BASE - 60, 20, 16, '#c98a72', 2) + R(x + 62, BASE - 62, 15, 24, '#8fb0bd', 2);
+  let lights = [];                                                          // gece temasında yanan pencereler ve fenerler (isik.css açar)
   // ---- ortak: bitişik ev. o: { w, h, wall, roof, shop, awning, cumba, lit } ----
   const house = (x, o0) => { const o = { ...o0, h: Math.round(o0.h * 1.2) };
     const { w, h, wall: c, roof = '#a9674e', lit } = o, win = lit ? '#f4cf86' : '#9fb8bd', g = [];
@@ -25,6 +26,7 @@ const RoadArt = (() => {
     for (let fy = -h + 14, f = 0; fy < -62; fy += 38, f++) for (let i = 0; i < cols; i++) {
       const wx = step * (i + .5) - 8, off = lit && (i * 3 + f * 5 + Math.round(x)) % 4 === 0;
       g.push(R(wx - 2, fy - 2, 20, 27, 'rgba(255,248,230,.45)', 2), R(wx, fy, 16, 23, off ? '#5b5f7e' : win, 1), R(wx + 7.200, fy, 1.600, 23, 'rgba(60,40,40,.25)'), R(wx, fy + 10, 16, 1.4, 'rgba(60,40,40,.2)'));
+      if ((i * 3 + f * 5 + Math.round(x)) % 3) lights.push(R(x + wx, BASE + fy, 16, 23, '#f2c574', 1) + R(x + wx + 7.2, BASE + fy, 1.6, 23, 'rgba(60,40,40,.35)'));
       if ((i + f + Math.round(w)) % 3 === 0) g.push(R(wx - 2, fy + 20, 20, 5, '#8d5f42', 1), C(wx + 2, fy + 19, 3, '#7d9a5c'), C(wx + 8, fy + 18, 3.4, '#8dab69'), C(wx + 14, fy + 19, 3, '#7d9a5c'), C(wx + 4, fy + 17, 1.5, '#d9705a'), C(wx + 12, fy + 17, 1.5, '#e8c06a'));
     }
     if (o.cumba) g.push(R(w * .24, -h + 6, w * .52, 46, o.cumba, 3), P(`M${n(w * .24)} ${-h + 52}H${n(w * .76)}L${n(w * .7)} ${-h + 60}H${n(w * .3)}Z`, SH), R(w * .3, -h + 13, w * .17, 27, win, 2), R(w * .53, -h + 13, w * .17, 27, win, 2));
@@ -55,6 +57,7 @@ const RoadArt = (() => {
 
   // X: durakların x'i, Z: liglerin başladığı x (4 tane), W: toplam genişlik
   function scene({ X, Z, W }) {
+    lights = [];
     const E = [...Z.slice(1), W], pct = v => `${n(v / W * 100)}%`, mid = k => (Z[k] + E[k]) / 2;
     let line = ''; for (let x = -20; x <= W + 20; x += 20) line += `${line ? 'L' : 'M'}${x} ${n(y(x))}`;
     // yumuşak geçiş: iki renk arasında doğrusal değil, S eğrisiyle karışır; kenarında çizgi görünmez
@@ -95,6 +98,9 @@ const RoadArt = (() => {
     for (let k = 0; k < 4; k++) f += `<g ${k ? `mask="url(#rdZ${k})"` : ''} fill="none"><path d="${line}" stroke="${edge[k]}" stroke-width="50" transform="translate(0 7)"/><path d="${line}" stroke="${rim[k]}" stroke-width="50"/><path d="${line}" stroke="url(#rdM${k})" stroke-width="43"/></g>`;
     // önde otlar ve taşlar
     for (let i = 0, x = 30; x < W; i++, x += 74 + (i * 31) % 60) { const gy = 352 + (i * 17) % 34, k = x < Z[1] ? 0 : x < Z[2] ? 1 : x < Z[3] ? 2 : 3; f += k === 0 ? P(`M${x} ${gy}q-1 -9 -6 -13q8 2 9 9q1 -9 7 -12q-3 6 -4 16Z`, '#87996a') : R(x, gy, 16 + (i * 7) % 12, 5, 'rgba(50,28,30,.12)', 2.500); }
+    // akşam: sokağın üstüne lacivert örtü, onun üstüne yanan ışıklar; yol çizgisi örtünün üstünde kalır
+    for (const x of [X[1] - 100, X[4] - 96, X[7] - 96, X[9] + 78, X[10] + 100, X[11] + 92]) lights.push(C(x, BASE - 92, 46, '#ffd98a', 'opacity=".16"') + C(x, BASE - 92, 22, '#ffd98a', 'opacity=".3"') + P(`M${n(x - 8)} ${BASE - 100}H${n(x + 8)}L${n(x + 5)} ${BASE - 82}H${n(x - 5)}Z`, '#ffe2a0') + `<ellipse cx="${n(x)}" cy="${BASE + 12}" rx="58" ry="13" fill="#ffd98a" opacity=".16"/>`);
+    f = `<g>${f}</g>` + R(0, 0, W, H, '#1c2742', 0, 'class="rd-dusk" opacity=".56"') + `<g class="rd-lights">${lights.join('')}</g>`;
     // ilerleme: yolun ortasına gömülü çizgi; dolu kısmı league.js .rd-clip'i genişleterek açar
     f += `<clipPath id="rdFill"><rect class="rd-clip" x="0" y="0" width="0" height="${H}"/></clipPath><g fill="none" stroke-linecap="round"><path d="${line}" stroke="rgba(40,24,20,.34)" stroke-width="13"/><path d="${line}" stroke="#efc168" stroke-width="9" clip-path="url(#rdFill)"/></g>`;
     return `${back}${far(W)}<svg class="rd-art" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${f}</svg>`;

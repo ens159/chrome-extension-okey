@@ -414,7 +414,7 @@ async function newGame(cancelable = true, preset = null, kind = 'new') {
   deal(pick.level, bots, match);
   cur = { id: Store.newId(), name: Store.randomName(taken), created: Date.now() };
   Store.bg(Store.setCurrent(cur.id)); showTitle(); next();
-  if (tr) tr.reveal();
+  if (tr) { tr.reveal(); seatsIn(PT_HOLD + 700); }
   dealIn(tr ? PT_HOLD + 880 : 0);                                                  // taşlar sayfa çekilirken ıstakaya iner
   return true;
 }
@@ -718,7 +718,19 @@ function botPlay() {
     say(p, 'happy');
   } else discard(p, i);   // bot eli bitirince son taşı ortaya atar
   if (typeof Sound !== 'undefined') Sound.playDiscard(p);
+  lean(p);
   next();
+}
+// ---- profiller: taş atan masaya eğilir; maç başında oyuncular yerlerine oturur (ayrı translate/rotate: süren yüz hareketini bozmaz) ----
+const LEAN = [null, [-7, 2, -5], [0, 7, 3], [7, 2, 5]];
+function lean(p) {
+  const av = LEAN[p] && avatarOf(p); if (!av || calm()) return;
+  const [x, y, r] = LEAN[p];
+  av.animate([{ translate: '0 0', rotate: '0deg' }, { translate: `${x}px ${y}px`, rotate: `${r}deg`, offset: 0.35 }, { translate: '0 0', rotate: '0deg' }], { duration: 380, easing: 'cubic-bezier(.3, 0, .2, 1)' });
+}
+function seatsIn(delay) {
+  if (calm()) return;
+  [3, 2, 1].forEach((p, i) => { const el = $(SEATS[p]); el.animate([{ opacity: 0, translate: `${-LEAN[p][0] * 3}px ${p === 2 ? -18 : 6}px` }, { opacity: 1, translate: '0 0' }], { duration: 360, delay: delay + [0, 70, 120][i], easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'backwards' }); });
 }
 
 // ---- çizim ----
