@@ -317,7 +317,9 @@ function arrangeRack(mode) {
     g.forEach(t => place.push([t, row, col++])); col++;
   }
   if (row === 0 && groups.length && rest && rest.length <= COLS) { row = 1; col = 0; }   // kalanlar alt sıraya
-  for (const t of rest || []) { if (col >= COLS) { row++; col = 0; } place.push([t, row, col++]); }
+  // kalanlarda renkler arasına yarım taş boşluk (sığıyorsa): hazır grup yokken de dizildiği bir bakışta görülür
+  const hue = t => Okey.isOk(t, S.okey) ? -1 : Okey.face(t, S.okey).c, cuts = (rest || []).filter((t, i) => i && hue(t) !== hue(rest[i - 1])).length, gap = col + (rest || []).length + cuts * 0.5 <= COLS ? 0.5 : 0;
+  (rest || []).forEach((t, i) => { if (i && hue(t) !== hue(rest[i - 1])) col += gap; if (col > COLS - 1) { row++; col = 0; } place.push([t, row, col++]); });
   if (row > 1) return layout();                                           // sığmazsa (pratikte olmaz) düz diz
   for (const [t, r, x] of place) { t.r = r; t.x = x; }
 }
@@ -622,6 +624,21 @@ function animateRack(change) {
 }
 // ---- dizilimi geri al: Seri/Çift Diz'den önceki yerler saklanır ----
 let undoPos = null;
+// ---- tamamlanan grup: per, seri ya da çift oluşunca taşları kısa bir parıltıyla belli olur (yalnız yeni oluşanlar) ----
+const readyGroups = () => rackGroups(S.hands[0]).filter(g => Okey.isGroup(g, S.okey));
+const groupKey = g => g.map(t => t.id).sort((a, b) => a - b).join();
+const groupKeys = () => new Set(readyGroups().map(groupKey));
+function cheerGroups(had, delay = 0) {
+  const fresh = readyGroups().filter(g => !had.has(groupKey(g))).map(g => g.map(t => t.id)); if (!fresh.length) return;
+  setTimeout(() => fresh.forEach((ids, k) => ids.forEach((id, i) => {
+    const el = rackEl(id); if (!el || el.classList.contains('lifted')) return;
+    const g = document.createElement('u'); g.className = 'shine'; g.style.animationDelay = `${k * 90 + i * 35}ms`; el.append(g); setTimeout(() => g.remove(), 1100 + k * 90 + i * 35);
+  })), delay);
+}
+function ripple(tiles) {                                                  // soldan sağa küçük dalga
+  if (calm()) return;
+  [...tiles].sort((a, b) => a.x - b.x).forEach((t, i) => { const el = rackEl(t.id); if (el) el.animate([{ transform: 'none' }, { transform: 'translateY(-5px)' }, { transform: 'none' }], { duration: 260, delay: i * 14, easing: 'ease-out' }); });
+}
 function setUndo(v) { undoPos = v; if ($('undo-arr')) $('undo-arr').hidden = !undoPos; }
 function undoArrange() {
   if (!undoPos || !S || S.over) return;
@@ -705,6 +722,7 @@ function tileHTML(t, k, cls = '', sty = '') {
   const f = Okey.face(t, S.okey);
   return `<div class="t ${Okey.isOk(t, S.okey) ? 'ok' : ''} ${t.fake ? 'fake' : ''} ${cls}" ${k ? `data-k="${k}" data-id="${t.id}"` : ''} style="color:var(--c${f.c});${sty}">${t.fake ? '<span class="fk">★</span>' : t.n}<i></i></div>`;
 }
+let rackHTML = null;                                                      // ıstakanın son çizimi (null: yeniden çiz)
 function render() {
   const me = S.hands[0], mine = S.turn === 0 && !S.over;
   const canDraw = mine && S.phase === 'draw', canDisc = mine && S.phase === 'discard';
@@ -744,10 +762,12 @@ function render() {
   let r = '';
   for (let row = 0; row < 2; row++) {
     r += `<div class="rr" data-r="${row}">`;
-    for (const t of me.filter(x => x.r === row)) r += (okWin && t === okWin ? `<div class="ok-aura" style="left:calc(var(--cw) * ${+t.x.toFixed(3)})"><b></b><i></i><i></i><i></i><i></i><em>OKEY</em></div>` : '') + tileHTML(t, 'rack', (t.id === wid || (tut && tut.step === 3 && t.id === tut.junk) ? 'win ' : '') + (okWin && t === okWin ? 'beat ' : '') + (t.id === sel ? 'sel' : ''), `left:calc(var(--cw) * ${+t.x.toFixed(3)})`);
+    for (const t of me.filter(x => x.r === row)) r += (okWin && t === okWin ? `<div class="ok-aura" style="left:calc(var(--cw) * ${+t.x.toFixed(3)})"><b></b><i></i><i></i><i></i><i></i><em>OKEY</em></div>` : '') + tileHTML(t, 'rack', (t.id === wid || (tut && tut.step === 3 && t.id === tut.junk) ? 'win ' : '') + (okWin && t === okWin ? 'beat ' : ''), `left:calc(var(--cw) * ${+t.x.toFixed(3)})`);
     r += '</div>';
   }
-  $('rack').innerHTML = r;
+  // Istaka yalnız gerçekten değiştiyse yeniden çizilir: bot oynarken süren kayma kesilmez, basılı taşın tıklaması kaybolmaz
+  if (r !== rackHTML) { $('rack').innerHTML = r; rackHTML = r; }
+  document.querySelectorAll('#rack .t').forEach(el => el.classList.toggle('sel', +el.dataset.id === sel));
   if (drag && drag.live) {                                                // sürüklerken bot oynayıp masa yeniden çizildiyse
     const el = document.querySelector(`[data-k="${drag.k}"][data-id="${drag.id}"]`);
     if (el) { el.classList.add('lifted'); drag.el = el; }
@@ -998,6 +1018,7 @@ function rackTarget(e, grabX) {                                           // iml
 const NEW = { id: -1 };                                                   // desteden / yerden gelen, henüz elde olmayan taş
 const atX = x => `calc(var(--cw) * ${+x.toFixed(3)})`;
 function preview(t, at) {                                                 // bırakılınca olacak düzeni göster (durumu değiştirmeden)
+  rackHTML = null;                                                        // taşlar elle kaydırıldı: sonraki çizim baştan
   const pos = at ? resolveRow(t || NEW, at.r, at.x) : new Map();
   for (const o of S.hands[0]) {
     if (o === t) continue;
@@ -1066,7 +1087,7 @@ function endDrag(e, cancel) {
   if (d.k === 'rack') {
     const t = me.find(x => x.id === d.id); if (!t) return render();
     const before = new Map([...document.querySelectorAll('#rack .t[data-id]')].map(el => [+el.dataset.id, el.getBoundingClientRect()]));
-    sel = null; setUndo(null); handMade = true; place(t, d.at.r, d.at.x); refresh(); Tutorial.done('move');
+    const had = groupKeys(); sel = null; setUndo(null); handMade = true; place(t, d.at.r, d.at.x); refresh(); Tutorial.done('move'); cheerGroups(had, 260);
     settle(rackEl(t.id), fr, d.rot || 0);
     flipMany(me.filter(o => o !== t).map(o => ({ el: rackEl(o.id), from: before.get(o.id) })), 380);   // itilen komşular da kaysın
     if (typeof Sound !== 'undefined') Sound.playClick();
@@ -1284,7 +1305,9 @@ function smoothArrange(mode) {
     sel = null;
     if (!Tutorial.allows('arrange')) return;
     if (handMade && !tut) { setUndo(new Map(S.hands[0].map(t => [t.id, { r: t.r, x: t.x }]))); handMade = false; }
+    const at = () => S.hands[0].map(t => `${t.id}:${t.r}:${t.x}`).sort().join(), was = at(), had = groupKeys();
     animateRack(() => arrangeRack(mode));
+    if (at() === was) ripple(S.hands[0]); else cheerGroups(had, 560);      // zaten dizilmişse de düğme karşılıksız kalmaz
     if (typeof Sound !== 'undefined' && Sound.playArrange) Sound.playArrange(S.hands[0].length);   // dizilme sesi
     Tutorial.done('arrange');
   } catch (err) {                                                         // bir şey ters giderse sessizce yutma: ekrana yaz

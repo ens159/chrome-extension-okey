@@ -155,14 +155,30 @@ const Music = (() => {
   };
   const strings = new Map(), SR = 24000;
   function stringBuf(inst, base) {
-    const id = inst + base; let b = strings.get(id); if (b) { strings.delete(id); strings.set(id, b); return b; }   // son kullanılan sona
-    const x = render(inst, base), y = render(inst, base), n = x.length;    // iki ayrı vuruş: iki mikrofon gibi, gerçek stereo
+    const id = inst + base; let b = strings.get(id); if (b) { strings.delete(id); strings.set(id, b); return { b, base }; }   // son kullanılan sona
+    if (!jobs.has(id)) { jobs.set(id, makeString(inst, base, id)); pump(); }
+    let near = null;                                                       // tel hazırlanana kadar aynı çalgının en yakın teli çalar
+    for (const k of strings.keys()) if (k.startsWith(inst)) { const o = +k.slice(inst.length); if (Math.abs(o - base) <= 9 && (near == null || Math.abs(o - base) < Math.abs(near - base))) near = o; }
+    return near == null ? null : { b: strings.get(inst + near), base: near };
+  }
+  // Teller oyunu dondurmasın diye parça parça hesaplanır: her seferinde en çok 4 ms, arada oyuna yer açılır
+  const jobs = new Map(); let pumping = false;
+  function pump() {
+    if (pumping) return; pumping = true;
+    const run = () => {
+      const t0 = performance.now();
+      while (jobs.size && performance.now() - t0 < 4) { const [id, j] = jobs.entries().next().value; if (j.next().done) jobs.delete(id); }
+      if (jobs.size) setTimeout(run, 12); else pumping = false;
+    };
+    setTimeout(run, 0);
+  }
+  function* makeString(inst, base, id) {
+    const x = yield* render(inst, base), y = yield* render(inst, base), n = x.length; let b;    // iki ayrı vuruş: iki mikrofon gibi, gerçek stereo
     b = ac.createBuffer(2, n, SR); const l = b.getChannelData(0), q = b.getChannelData(1);
     for (let i = 0; i < n; i++) { l[i] = 0.85 * x[i] + 0.25 * y[i]; q[i] = 0.25 * x[i] + 0.85 * y[i]; }
     strings.set(id, b); if (strings.size > 32) strings.delete(strings.keys().next().value);
-    return b;
   }
-  function render(inst, base) {
+  function* render(inst, base) {
     const S = STRING[inst], f = mtof(base), n = Math.floor(SR * 3.2), d = new Float32Array(n);
     if (inst === 'piyano') {                                               // çekiç üç tele birden vurur: ses önce hızla düşer, sonra teller hafifçe dalgalanarak uzun uzun söner
       const B = 0.00028 * Math.pow(2, (base - 57) / 14), put = (fk, a, tau, len = n) => {
@@ -172,7 +188,7 @@ const Music = (() => {
       for (let k = 1; k <= 20; k++) {
         const fk = f * k * Math.sqrt(1 + B * k * k); if (fk > 8500) break;
         const db = -4 * Math.log2(k) - 4.6 * (fk - f) / 1000 + (Math.random() * 4 - 2), A = Math.pow(10, db / 20), s = 0.4 / (1 + fk / 2600), tau = 0.95 / (1 + fk / 2400) * Math.pow(262 / f, 0.2);
-        put(fk, A * (1 - s), 0.13 / (1 + fk / 5000) * Math.pow(262 / f, 0.25), SR); put(fk, A * s * 0.8, tau); put(fk + 0.4, A * s * 0.3, tau * 1.1);
+        put(fk, A * (1 - s), 0.13 / (1 + fk / 5000) * Math.pow(262 / f, 0.25), SR); yield; put(fk, A * s * 0.8, tau); yield; put(fk + 0.4, A * s * 0.3, tau * 1.1); yield;
       }
       for (const x of [92, 148, 231, 337, 480]) put(x, 0.1, 0.022, SR * 0.15);   // ses tahtasının tok vuruşu
       let lp = 0; for (let i = 0; i < SR * 0.03; i++) { lp += 0.22 * (Math.random() * 2 - 1 - lp); d[i] += lp * 0.4 * Math.exp(-i / (SR * 0.007)); }
@@ -186,7 +202,7 @@ const Music = (() => {
         const fk = f * k * Math.sqrt(1 + 0.00006 * k * k); if (fk > 9500) break;
         let a = (0.12 + Math.abs(Math.sin(Math.PI * k * S.pick))) / Math.pow(k, S.roll), g = 1; for (const [bf, bw, bg] of S.body) g += bg / (1 + ((fk - bf) / bw) ** 2);
         a *= g * (0.92 + Math.random() * 0.16); const tau = T1 / 6.9 / (1 + Math.pow(fk / S.hi, 1.3));
-        const sl = S.slow || 0.5; add(fk, a * (1 - sl), S.fast || tau * 0.35); add(fk, a * sl * 0.85, tau); add(fk + 0.3, a * sl * 0.2, tau);              // önce hızlı, sonra yavaş söner: gerçek tel gibi
+        const sl = S.slow || 0.5; add(fk, a * (1 - sl), S.fast || tau * 0.35); yield; add(fk, a * sl * 0.85, tau); yield; add(fk + 0.3, a * sl * 0.2, tau); yield;              // önce hızlı, sonra yavaş söner: gerçek tel gibi
       }
       for (const [bf, , bg] of S.body.slice(0, 2)) add(bf, bg * 0.12, 0.035, SR * 0.2);   // gövdenin tok vuruşu
       let lp = 0; for (let i = 0; i < SR * 0.012; i++) { lp += S.nailF * (Math.random() * 2 - 1 - lp); d[i] += lp * S.nail * Math.exp(-i / (SR * 0.003)); }   // mızrabın tele değişi
@@ -200,7 +216,8 @@ const Music = (() => {
   let held = {};
   function string(inst, m, t, dur, v, verb, key, force = 0.8) {
     if (inst === 'gitar' && m < 40) m += 12;                               // gitarın en kalın teli mi (E2)
-    const S = STRING[inst], base = Math.round(m / 3) * 3, b = stringBuf(inst, base), g = amp(0), lp = filt('lowpass', Math.min(11000, 900 + 7500 * force * force + mtof(m) * 1.5), 0.4), rel = S.rel || 0.12, end = Math.min(2.7, Math.max(dur, S.ring));
+    const S = STRING[inst], want = Math.round(m / 3) * 3, got = stringBuf(inst, want); if (!got) return;   // ilk tel daha hazır değil: bu nota atlanır
+    const { b, base } = got, g = amp(0), lp = filt('lowpass', Math.min(11000, 900 + 7500 * force * force + mtof(m) * 1.5), 0.4), rel = S.rel || 0.12, end = Math.min(2.7, Math.max(dur, S.ring));
     g.gain.setValueAtTime(v * S.g, t); g.gain.setTargetAtTime(0, t + end, rel); lp.connect(g); route(g, verb || S.verb, spread(inst, m));
     S.multi.forEach((c, i) => { const s = ac.createBufferSource(); s.buffer = b; s.playbackRate.value = Math.pow(2, (m - base + c / 100) / 12); s.connect(lp); s.start(t + i * 0.007); s.stop(t + end + rel * 6); });
     if (key) { const p = held[key]; if (p && p.end > t) { p.g.gain.cancelScheduledValues(t); p.g.gain.setTargetAtTime(0, t, 0.025); } held[key] = { g, end: t + end }; }
