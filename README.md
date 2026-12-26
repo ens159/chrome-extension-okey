@@ -1,10 +1,41 @@
-# Okey
+<a href="https://github.com/ens159/chrome-extension-okey"><picture>
+<source media="(prefers-color-scheme: dark) and (max-width: 500px)" srcset="assets/readme/hero-dark-narrow.svg">
+<source media="(max-width: 500px)" srcset="assets/readme/hero-light-narrow.svg">
+<source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.svg">
+<img src="assets/readme/hero-light.svg" alt="Okey: classic Turkish Okey against three bots, in your Chrome toolbar" width="100%"></picture></a>
 
-Classic Turkish Okey against three bots, in your Chrome toolbar. It opens with one click, saves as you play and works offline.
+It opens with one click, saves as you play and works offline.
 
 <p align="center">
   <img src="assets/gameplay.jpg" alt="The Okey table: three opponents, the deck, the indicator tile and the player's rack" width="760">
 </p>
+
+## How to play
+
+Each turn, draw a tile from the deck or take the last tile discarded by the player on your left, then discard one. You win the hand when your 14 remaining tiles form complete sets and you drag the last tile to the centre.
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="assets/readme/run.svg" alt="Red 10, 11, 12 and 13" width="100%"><br><b>Run:</b> three or more consecutive numbers in one colour. A 1 can also follow a 13.</td>
+<td width="50%" valign="top"><img src="assets/readme/group.svg" alt="An 8 in red, blue, black and yellow" width="100%"><br><b>Group:</b> three or four tiles with the same number in different colours.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="assets/readme/pairs.svg" alt="Two yellow 3s, two blue 9s and two black 12s" width="100%"><br><b>Pairs:</b> seven identical pairs, instead of runs and groups.</td>
+<td width="50%" valign="top"><img src="assets/readme/okey.svg" alt="A red 4 as the indicator, then a red 5 as the okey" width="100%"><br><b>Okey:</b> the wild tile, one higher than the indicator in the same colour.</td>
+</tr>
+</table>
+
+### Scoring
+
+Everyone starts a match with the same points: 10 in Short, 20 in Classic and 40 in Long. When someone wins a hand, the other three lose points. The match ends when a player reaches zero.
+
+| Finish | Points lost |
+| --- | --- |
+| Normal | 2 |
+| Discarding the okey | 4 |
+| Pairs | 4 |
+| Pairs, discarding the okey | 8 |
+| Deck runs out | 0 |
 
 ## Features
 
@@ -29,42 +60,9 @@ Classic Turkish Okey against three bots, in your Chrome toolbar. It opens with o
 | --- | --- | --- |
 | <img src="assets/rank-road.jpg" alt="Neighborhood Road with the current rank and the next one" width="250"> | <img src="assets/music.jpg" alt="Music panel with the instruments tab" width="250"> | <img src="assets/menu.jpg" alt="Menu drawer in the Night theme" width="250"> |
 
-## Install
-
-1. Clone the repository, or download it as a ZIP and unpack it:
-
-   ```bash
-   git clone https://github.com/ens159/chrome-extension-okey.git
-   ```
-
-2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and select the folder that contains `manifest.json`.
-4. Pin **Okey** to the toolbar and click its icon.
-
-To update, pull the latest changes and press the reload button on the extension's card. Don't remove the extension: Chrome deletes its saved games and rank with it.
-
-## How to play
-
-Each turn, draw a tile from the deck or take the last tile discarded by the player on your left, then discard one. You win the hand when your 14 remaining tiles form complete sets and you drag the last tile to the centre.
-
-- **Run:** three or more consecutive numbers in one colour; a 1 can also follow a 13
-- **Group:** three or four tiles with the same number in different colours
-- **Pairs:** seven identical pairs, instead of runs and groups
-- **Okey:** the wild tile, one higher than the indicator in the same colour
-
-### Scoring
-
-Everyone starts a match with the same points: 10 in Short, 20 in Classic and 40 in Long. When someone wins a hand, the other three lose points. The match ends when a player reaches zero.
-
-| Finish | Points lost |
-| --- | --- |
-| Normal | 2 |
-| Discarding the okey | 4 |
-| Pairs | 4 |
-| Pairs, discarding the okey | 8 |
-| Deck runs out | 0 |
-
-### Ranks
+<details>
+<summary><b>Ranks and league points</b></summary>
+<br>
 
 Your place in a match earns or costs league points (LP):
 
@@ -83,7 +81,11 @@ These are the values for a Short match. Classic multiplies them by 2.2 and Long 
 | Neighbourhood Traders | Journeyman (380) · Corner Grocer (520) · Shopkeeper (700) |
 | Tactics & Cunning | Horse Thief (920) · Pair Chaser (1180) · Fox (1500) |
 
-## Music
+</details>
+
+<details>
+<summary><b>Music</b></summary>
+<br>
 
 The sound starts muted. Open the music panel to turn it on.
 
@@ -91,6 +93,22 @@ The sound starts muted. Open the music panel to turn it on.
 - **Instruments:** piano, guitar, violin, cello, ney, clarinet, bağlama and qanun, with a new piece on every click
 - **Play random:** one instrument or a mix, with a made-up title
 - **New version:** recomposes whatever is playing
+
+</details>
+
+## Install
+
+1. Clone the repository, or download it as a ZIP and unpack it:
+
+   ```bash
+   git clone https://github.com/ens159/chrome-extension-okey.git
+   ```
+
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and select the folder that contains `manifest.json`.
+4. Pin **Okey** to the toolbar and click its icon.
+
+To update, pull the latest changes and press the reload button on the extension's card. Don't remove the extension: Chrome deletes its saved games and rank with it.
 
 ## Privacy
 
@@ -120,8 +138,7 @@ When you contribute:
 
 ## Contributors
 
-- [ens159](https://github.com/ens159)
-- [akifnar](https://github.com/akifnar)
+[ens159](https://github.com/ens159) · [akifnar](https://github.com/akifnar)
 
 ## Fonts
 
